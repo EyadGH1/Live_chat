@@ -36,12 +36,19 @@ io.on('connection', (socket) => {
   });
 
   // 2. MESSAGE SENDING (and 3. ROOM BROADCASTING)
-  socket.on('send_message', (data) => {
+  socket.on('send_message', async (data) => {
     const { room, sender, message } = data;
     
     // Validate that the user is actually in the room they claim to send to
     if (socket.rooms.has(room)) {
       console.log(`[${room}] ${sender}: ${message}`);
+
+      //save to database
+      await Message.create({
+        chat: room,
+        sender: sender,
+        text: message
+      });
 
       // Emit the message to all clients *in that room*, including the sender
       io.to(room).emit('receive_message', {
@@ -76,17 +83,6 @@ io.on('connection', (socket) => {
   });
 });
 
-// --Serve a basic index page (for testing the socket connection in a browser) ---
-app.get('/test-save-db', (req, res) => {
-  const message = new Message({
-    text: "Hello",
-    author: "Arturo",
-    room: "general"
-  });
-
-  message.save();
-  res.send("Message saved")
-});
 
 server.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
