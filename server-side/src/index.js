@@ -2,87 +2,23 @@ import express from 'express';
 import http from 'http';
 import { Server } from 'socket.io';
 import { connectDB } from './db.js';
-import { Message } from './models/Message.js';
-
+import chatRoutes from './routes/chatRoutes.js';
+import { initializeSocket } from './socket.js';
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-const PORT = 3000;
-
 connectDB();
 
-// SOCKET.IO LOGIC 
-io.on('connection', (socket) => {
-  console.log(`User connected: ${socket.id}`);
+app.use(express.json());
 
-  // 1. ROOM JOINING
-  socket.on('join_room', (roomName) => {
-    // Leave any previous rooms before joining a new one
-    for (const room of socket.rooms) {
-        if (room !== socket.id) {
-            socket.leave(room);
-            console.log(`User ${socket.id} left room ${room}`);
-        }
-    }
-    
-    // Join the specified room
-    socket.join(roomName);
-    console.log(`User ${socket.id} joined room: ${roomName}`);
-    
-    // Optional: Notify the user they have joined
-    socket.emit('room_joined', roomName);
-  });
+initializeSocket(io);
 
-  // 2. MESSAGE SENDING (and 3. ROOM BROADCASTING)
-  socket.on('send_message', async (data) => {
-    const { room, sender, message } = data;
-    
-    // Validate that the user is actually in the room they claim to send to
-    if (socket.rooms.has(room)) {
-      console.log(`[${room}] ${sender}: ${message}`);
+app.use('/api/chats', chatRoutes);
 
-      //save to database
-      await Message.create({
-        chat: room,
-        sender: sender,
-        text: message
-      });
 
-      // Emit the message to all clients *in that room*, including the sender
-      io.to(room).emit('receive_message', {
-        sender: sender,
-        message: message,
-        room: room,
-        timestamp: new Date().toLocaleTimeString()
-      });
-    } else {
-      console.warn(`User ${socket.id} tried to send a message to room ${room} without joining it.`);
-      socket.emit('error_message', 'You must join the room before sending a message.');
-    }
-  });
-
-  //  LIVE TYPING LOGIC 
-  socket.on('typing_update', (data) => {
-    const { room, sender, draft } = data;
-    console.log(`[${room}] ${sender} is typing: ${draft}`);    
-    if (socket.rooms.has(room)) {
-
-      socket.to(room).emit('current_draft', {
-        sender: sender,
-        draft: draft,
-      });
-    }
-  });
-  
-
-  // 4. DISCONNECTION
-  socket.on('disconnect', () => {
-    console.log(`User disconnected: ${socket.id}`);
-  });
-});
-
+const PORT = 3000;
 
 server.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
