@@ -1,10 +1,21 @@
 import mongoose from 'mongoose';
 
 const MessageSchema = new mongoose.Schema({
-    sender: { type: String, required: true },
-    message: { type: String, required: true },
-    room: { type: String, required: true },
-    timestamp: { type: Date, default: Date.now }
-});
+  chat: {
+    type: mongoose.Schema.Types.ObjectId, //will store the chat id
+    ref: 'Chat',
+    required: true
+  },
+
+  sender: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
+  },
+
+  text: { type: String, required: true },
+
+}, { timestamps: true });
+
 
 export const Message = mongoose.model('Message', MessageSchema);
