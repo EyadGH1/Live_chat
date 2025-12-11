@@ -36,7 +36,7 @@ class Message {
 // SERVICE: CHAT LOGIC
 class ChatService extends ChangeNotifier {
   // Automatically select the correct URL
-  static final String serverUrl = kIsWeb
+  static const String serverUrl = kIsWeb
       ? 'http://localhost:3000'
       : 'http://10.0.2.2:3000';
 
