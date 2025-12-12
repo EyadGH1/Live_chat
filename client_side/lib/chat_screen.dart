@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'chat_service.dart';
+import 'package:namer_app/theme/app_colors.dart'; 
 
 // MAIN CHAT SCREEN WIDGET
+
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
 
@@ -12,9 +14,8 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _messageController = TextEditingController();
-  // Default room for immediate joining
   final TextEditingController _roomController = TextEditingController(text: 'flutter_room'); 
-  final ScrollController _scrollController = ScrollController(); // For automatic scroll
+  final ScrollController _scrollController = ScrollController(); 
 
   @override
   void dispose() {
@@ -24,12 +25,12 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
   
-  // Function to scroll to the bottom when new content arrives
+  // Scrolls the list to the bottom
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
-          0.0, // Using 0.0 because the list is reversed (new messages at the bottom)
+          0.0, 
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
         );
@@ -47,42 +48,42 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    //Access the ChatService and listen for changes with context.watch
+    // Access the ChatService and listen for changes.
     final chatService = context.watch<ChatService>();
     final isConnected = chatService.socket?.connected == true;
     final messages = chatService.messages;
     
-    // Call scroll function after the message list is updated
+    // Call scroll function after the message list is updated.
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
 
     // MAIN CHAT STRUCTURE
     return Scaffold(
-      backgroundColor: Colors.grey[900], 
+      backgroundColor: AppDarkBackground, 
       
       appBar: AppBar(
         elevation: 0, 
-        backgroundColor: Colors.grey[900],
+        backgroundColor: AppDarkBackground,
         title: Text(
           'Chat - Room: ${chatService.currentRoom ?? "Not Joined"}', 
           style: const TextStyle(color: Colors.white, fontSize: 16),
         ),
         actions: [
-          // Join Room Button, visible if not joined
+          // Join Room Button
           if (chatService.currentRoom == null) 
             TextButton(
               onPressed: () => chatService.joinRoom(_roomController.text.trim()),
               child: Text(
                 'Join ${_roomController.text}', 
-                style: TextStyle(color: isConnected ? Colors.greenAccent : Colors.redAccent, fontSize: 14),
+                style: TextStyle(color: isConnected ? AppSuccessColor : AppErrorColor, fontSize: 14),
               )
             ),
-          // Connection Indicator in the AppBar
+          // Connection Indicator
           Padding(
             padding: const EdgeInsets.only(right: 12.0),
             child: Icon(
               Icons.circle,
               size: 12,
-              color: isConnected ? Colors.greenAccent : Colors.redAccent,
+              color: isConnected ? AppSuccessColor : AppErrorColor,
             ),
           )
         ],
@@ -98,8 +99,6 @@ class _ChatScreenState extends State<ChatScreen> {
               itemCount: messages.length,
               itemBuilder: (context, index) {
                 final message = messages[messages.length - 1 - index];
-                
-                // Determine if the message is from the current user or someone else
                 final isMe = message.sender == chatService.userName;
 
                 return MessageBubble(
@@ -124,13 +123,14 @@ class _ChatScreenState extends State<ChatScreen> {
                   isConnected ? 'Connected' : 'Disconnected', 
                   style: TextStyle(
                     fontStyle: FontStyle.italic, 
-                    color: isConnected ? Colors.greenAccent : Colors.redAccent, 
+                    color: isConnected ? AppSuccessColor : AppErrorColor, 
                     fontSize: 12
                   ),
                 ),
               ),
             ),
           
+          // BOTTOM INPUT BAR
           _buildInputBar(context, chatService),
         ],
       ),
@@ -189,7 +189,6 @@ class _ChatScreenState extends State<ChatScreen> {
               controller: _messageController,
               style: const TextStyle(color: Colors.white), 
               onChanged: (text) {
-
                 chatService.sendTypingUpdate(text); 
               },
               onSubmitted: (_) => _sendMessageAction(chatService),
@@ -207,10 +206,9 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          // Send Button
           Container(
             decoration: const BoxDecoration(
-              color: Color(0xFF8A2BE2), 
+              color: AppPrimaryColor, 
               shape: BoxShape.circle,
             ),
             child: IconButton(
@@ -248,7 +246,7 @@ class MessageBubble extends StatelessWidget {
           maxWidth: MediaQuery.of(context).size.width * 0.75,
         ),
         decoration: BoxDecoration(
-          color: isMe ? const Color(0xFF8A2BE2) : Colors.grey.shade300, 
+          color: isMe ? AppPrimaryColor : AppForeignBubbleColor, 
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
