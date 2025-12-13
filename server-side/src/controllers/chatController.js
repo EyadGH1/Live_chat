@@ -78,3 +78,36 @@ export const getChatsByUserId = async (req, res) => {
   }
 };
 
+export const joinGroup = async(req, res) => {
+  try{
+    const userId = req.body.userId;
+    const joinCode = req.body.joinCode;
+    
+    const user = await User.findById(userId);
+    if(!user){
+      return res.status(400).json({error: "User not found"});
+    }
+
+    const group = await Chat.findOne({joinCode});
+    if(!group){
+      return res.status(400).json({error: "Group not found"});
+    }
+
+    console.log(group)
+
+    if(group.members.includes(userId)){
+      return res.status(400).json({error: "User already in this group"});
+    }
+
+    group.members.push(userId);
+    await group.save();
+
+    return res.status(200).json({
+      message: `Successfully joined group ${group.name}`
+    })
+  }catch(err){
+    console.error('Error joining group: ', err);
+    res.status(500).json({error: "Failed to join group"});
+  }
+};
+

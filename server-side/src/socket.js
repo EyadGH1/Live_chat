@@ -24,24 +24,24 @@ export const initializeSocket = (io) => {
     
     // 2. MESSAGE SENDING (and 3. ROOM BROADCASTING)
     socket.on('send_message', async (data) => {
-        const { room, sender, message } = data;
+        const { room, sender, text } = data;
         
         // Validate that the user is actually in the room they claim to send to
         if (socket.rooms.has(room)) {
-        console.log(`[${room}] ${sender}: ${message}`);
+        console.log(`[${room}] ${sender}: ${text}`);
     
         //save to database
         await Message.create({
             chat: room,
             sender: sender,
-            text: message
+            text: text
         });
     
         // Emit the message to all clients *in that room*, including the sender
         io.to(room).emit('receive_message', {
+            chat: room,
             sender: sender,
-            message: message,
-            room: room,
+            text: text,
             timestamp: new Date().toLocaleTimeString()
         });
         } else {
