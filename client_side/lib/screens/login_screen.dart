@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:namer_app/theme/app_colors.dart'; // Keep your existing theme import
 //import 'signup_screen.dart'; // Make sure you import your SignupScreen
@@ -87,7 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 content: Text('Login Successful!'),
                 backgroundColor: Colors.green),
           );
-          // TODO: Navigate to Home/Chat Screen
+          context.go("/home");
         }
       } else {
         // ERROR
@@ -130,7 +131,7 @@ class _LoginScreenState extends State<LoginScreen> {
             // Username/Email/Phone Input Field
             _InputField(
               controller: _identifierController, // <--- Connected Controller
-              hintText: 'Username / email / phone',
+              hintText: 'Username',
               icon: Icons.person_outline,
             ),
 

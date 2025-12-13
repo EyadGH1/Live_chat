@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:namer_app/home_screen.dart';
+import 'package:namer_app/router.dart';
 import 'package:provider/provider.dart';
 import 'chat_service.dart';
-import 'chat_screen.dart';
-import 'login_screen.dart';
-
 void main() {
   final chatService = ChatService();
   chatService.connect();
@@ -22,13 +19,11 @@ class MainApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
+      routerConfig: router,
       title: 'LiveChat App',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(),
-      //home: const LoginScreen(),
-      home: const HomeScreen(),
-      // home: ChatScreen(),
+      theme: ThemeData.dark()
     );
   }
 }
