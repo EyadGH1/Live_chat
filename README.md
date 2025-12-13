@@ -247,7 +247,7 @@ MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<dbname>
 Run the server **from the `server-side` directory**:
 
 ```bash
-node src/index.js
+npm run dev
 ```
 
 If configured correctly, the server will connect to MongoDB and start listening for requests.
