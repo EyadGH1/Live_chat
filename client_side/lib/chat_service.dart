@@ -36,9 +36,8 @@ class Message {
 // SERVICE: CHAT LOGIC
 class ChatService extends ChangeNotifier {
   // Automatically select the correct URL
-  static const String serverUrl = kIsWeb
-      ? 'http://localhost:3000'
-      : 'http://10.0.2.2:3000';
+  static const String serverUrl =
+      kIsWeb ? 'http://localhost:3000' : 'http://10.0.2.2:3000';
 
   IO.Socket? socket;
   String? currentRoom;
@@ -57,7 +56,7 @@ class ChatService extends ChangeNotifier {
     socket = IO.io(
       serverUrl,
       IO.OptionBuilder().setTransports(['websocket']) // Required for Flutter
-      .build(),
+          .build(),
     );
 
     socket?.onConnect((_) {
