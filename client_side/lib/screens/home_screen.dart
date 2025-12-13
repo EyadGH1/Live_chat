@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:namer_app/router.dart';
 import 'package:namer_app/theme/app_colors.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -153,8 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     return _ChatTile(
                       chat: chat,
                       onTap: () {
-                        // TODO: Navigate to chat screen with this user
-                        print('Opening chat with ${chat.name}');
+                        router.go('/home/chat');
                       },
                     );
                   },
