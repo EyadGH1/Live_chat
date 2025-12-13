@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'chat_service.dart';
-import 'package:namer_app/theme/app_colors.dart'; 
+import 'package:namer_app/theme/app_colors.dart';
 
 // MAIN CHAT SCREEN WIDGET
 
@@ -25,13 +25,13 @@ class _ChatScreenState extends State<ChatScreen> {
     _scrollController.dispose();
     super.dispose();
   }
-  
+
   // Scrolls the list to the bottom
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
-          0.0, 
+          0.0,
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
         );
@@ -53,31 +53,32 @@ class _ChatScreenState extends State<ChatScreen> {
     final chatService = context.watch<ChatService>();
     final isConnected = chatService.socket?.connected == true;
     final messages = chatService.messages;
-    
+
     // Call scroll function after the message list is updated.
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
 
     // MAIN CHAT STRUCTURE
     return Scaffold(
-      backgroundColor: AppDarkBackground, 
-      
+      backgroundColor: AppDarkBackground,
       appBar: AppBar(
-        elevation: 0, 
+        elevation: 0,
         backgroundColor: AppDarkBackground,
         title: Text(
-          'Chat - Room: ${chatService.currentRoom ?? "Not Joined"}', 
+          'Chat - Room: ${chatService.currentRoom ?? "Not Joined"}',
           style: const TextStyle(color: Colors.white, fontSize: 16),
         ),
         actions: [
           // Join Room Button
-          if (chatService.currentRoom == null) 
+          if (chatService.currentRoom == null)
             TextButton(
-              onPressed: () => chatService.joinRoom(_roomController.text.trim()),
-              child: Text(
-                'Join ${_roomController.text}', 
-                style: TextStyle(color: isConnected ? AppSuccessColor : AppErrorColor, fontSize: 14),
-              )
-            ),
+                onPressed: () =>
+                    chatService.joinRoom(_roomController.text.trim()),
+                child: Text(
+                  'Join ${_roomController.text}',
+                  style: TextStyle(
+                      color: isConnected ? AppSuccessColor : AppErrorColor,
+                      fontSize: 14),
+                )),
           // Connection Indicator
           Padding(
             padding: const EdgeInsets.only(right: 12.0),
@@ -89,7 +90,6 @@ class _ChatScreenState extends State<ChatScreen> {
           )
         ],
       ),
-      
       body: Column(
         children: [
           // MESSAGE LIST WITH CUSTOM BUBBLES
@@ -110,27 +110,28 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
           ),
-          
+
           // LIVE DRAFT BUBBLE / Connection Status
           if (chatService.otherUserDraft.isNotEmpty)
-            _buildDraftBubble(chatService.otherUserDraft, chatService.otherUserTyping)
+            _buildDraftBubble(
+                chatService.otherUserDraft, chatService.otherUserTyping)
           else
             // Show connection status if no one is currently typing
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  isConnected ? 'Connected' : 'Disconnected', 
+                  isConnected ? 'Connected' : 'Disconnected',
                   style: TextStyle(
-                    fontStyle: FontStyle.italic, 
-                    color: isConnected ? AppSuccessColor : AppErrorColor, 
-                    fontSize: 12
-                  ),
+                      fontStyle: FontStyle.italic,
+                      color: isConnected ? AppSuccessColor : AppErrorColor,
+                      fontSize: 12),
                 ),
               ),
             ),
-          
+
           // BOTTOM INPUT BAR
           _buildInputBar(context, chatService),
         ],
@@ -149,11 +150,11 @@ class _ChatScreenState extends State<ChatScreen> {
           maxWidth: MediaQuery.of(context).size.width * 0.75,
         ),
         decoration: BoxDecoration(
-          color: Colors.grey.shade600.withOpacity(0.5), 
+          color: Colors.grey.shade600.withOpacity(0.5),
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(16),
             topRight: Radius.circular(16),
-            bottomRight: Radius.circular(16), 
+            bottomRight: Radius.circular(16),
             bottomLeft: Radius.zero,
           ),
         ),
@@ -162,7 +163,10 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             Text(
               '$sender is typing...',
-              style: const TextStyle(color: Colors.white70, fontSize: 10, fontStyle: FontStyle.italic),
+              style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 10,
+                  fontStyle: FontStyle.italic),
             ),
             const SizedBox(height: 4),
             Text(
@@ -182,34 +186,35 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget _buildInputBar(BuildContext context, ChatService chatService) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
-      color: Colors.grey[850], 
+      color: Colors.grey[850],
       child: Row(
         children: [
           Expanded(
             child: TextField(
               controller: _messageController,
-              style: const TextStyle(color: Colors.white), 
+              style: const TextStyle(color: Colors.white),
               onChanged: (text) {
-                chatService.sendTypingUpdate(text); 
+                chatService.sendTypingUpdate(text);
               },
               onSubmitted: (_) => _sendMessageAction(chatService),
               decoration: InputDecoration(
                 hintText: 'Message',
                 hintStyle: TextStyle(color: Colors.grey[500]),
                 filled: true,
-                fillColor: Colors.grey[800], 
+                fillColor: Colors.grey[800],
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(30.0),
                   borderSide: BorderSide.none,
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               ),
             ),
           ),
           const SizedBox(width: 8),
           Container(
             decoration: const BoxDecoration(
-              color: AppPrimaryColor, 
+              color: AppPrimaryColor,
               shape: BoxShape.circle,
             ),
             child: IconButton(
@@ -247,7 +252,7 @@ class MessageBubble extends StatelessWidget {
           maxWidth: MediaQuery.of(context).size.width * 0.75,
         ),
         decoration: BoxDecoration(
-          color: isMe ? AppPrimaryColor : AppForeignBubbleColor, 
+          color: isMe ? AppPrimaryColor : AppForeignBubbleColor,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
@@ -261,7 +266,7 @@ class MessageBubble extends StatelessWidget {
             Text(
               message,
               style: TextStyle(
-                color: isMe ? Colors.white : Colors.black, 
+                color: isMe ? Colors.white : Colors.black,
                 fontSize: 15,
               ),
             ),

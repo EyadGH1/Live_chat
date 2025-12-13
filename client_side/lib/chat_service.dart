@@ -75,7 +75,7 @@ final url = serverUrl;
     socket = IO.io(
       serverUrl,
       IO.OptionBuilder().setTransports(['websocket']) // Required for Flutter
-      .build(),
+          .build(),
     );
 
     socket?.onConnect((_) {
