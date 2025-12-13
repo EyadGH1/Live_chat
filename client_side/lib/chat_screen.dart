@@ -14,8 +14,9 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _messageController = TextEditingController();
-  final TextEditingController _roomController = TextEditingController(text: 'flutter_room'); 
-  final ScrollController _scrollController = ScrollController(); 
+  // Default room for immediate joining
+  final TextEditingController _roomController = TextEditingController(text: '693aed62c080da6e009c6f9b'); 
+  final ScrollController _scrollController = ScrollController(); // For automatic scroll
 
   @override
   void dispose() {
@@ -103,7 +104,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
                 return MessageBubble(
                   isMe: isMe,
-                  message: message.message,
+                  message: message.text,
                   time: message.timestamp, 
                 );
               },

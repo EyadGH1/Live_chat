@@ -34,7 +34,7 @@ app.use(express.json());
 initializeSocket(io);
 
 //ROUTES
-app.use('/api/chats', chatRoutes);
+app.use('/chats', chatRoutes);
 app.use('/users', userRoutes);
 
 const PORT = 3000;

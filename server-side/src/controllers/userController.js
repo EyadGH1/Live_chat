@@ -1,7 +1,6 @@
 import { User } from '../models/User.js';
 import bcrypt from 'bcrypt';
 
-//CREATE USER (with Hashing)
 export const createUser = async (req, res) => {
   try {
     // 1. Generate a salt
@@ -23,7 +22,6 @@ export const createUser = async (req, res) => {
   }
 };
 
-//LOGIN USER (with Comparison)
 export const loginUser = async (req, res) => {
   try {
     const { username, password } = req.body;

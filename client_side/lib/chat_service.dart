@@ -1,7 +1,7 @@
 import 'dart:async'; // Required for Timer
 import 'package:flutter/foundation.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:io' show Platform;
 
 // UTILITY: DEBOUNCER (Included here to prevent missing file errors)
 class Debouncer {
@@ -22,30 +22,48 @@ class Debouncer {
 
 // MODEL: MESSAGE
 class Message {
+  final String chat;
   final String sender;
-  final String message;
+  final String text;
   final String timestamp;
 
   Message({
+    required this.chat,
     required this.sender,
-    required this.message,
-    required this.timestamp,
+    required this.text,
+    required this.timestamp
   });
 }
 
 // SERVICE: CHAT LOGIC
 class ChatService extends ChangeNotifier {
-  // Automatically select the correct URL
-  static const String serverUrl = kIsWeb
-      ? 'http://localhost:3000'
-      : 'http://10.0.2.2:3000';
+
+static String get serverUrl {
+  if (kIsWeb) {
+
+    return 'http://localhost:3000';
+
+  }else if (Platform.isAndroid || Platform.isIOS) {
+
+    return 'http://10.0.2.2:3000';
+
+  } else if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
+
+    return 'http://172.16.2.121:3000'; // REPLACE with your machine IP
+
+  } else {
+    return 'http://localhost:3000';
+  }
+}
+
+final url = serverUrl;
 
   IO.Socket? socket;
   String? currentRoom;
   List<Message> messages = [];
 
   // Generate a random username for this session
-  String userName = 'User_${DateTime.now().millisecond}';
+  String userName = '693ac8942e27d7506ac91093';
 
   // LIVE TYPING STATE
   String otherUserDraft = '';
@@ -74,9 +92,10 @@ class ChatService extends ChangeNotifier {
     socket?.on('receive_message', (data) {
       messages.add(
         Message(
+          chat: data['chat'],
           sender: data['sender'],
-          message: data['message'],
-          timestamp: data['timestamp'],
+          text: data['text'],
+          timestamp: data['timestamp']
         ),
       );
       // If we receive a message, clear the "typing" indicator immediately
@@ -107,8 +126,9 @@ class ChatService extends ChangeNotifier {
       messages.clear();
       messages.add(
         Message(
+          chat: roomName,
           sender: 'System',
-          message: 'Joined $roomName',
+          text: 'Joined $roomName',
           timestamp: 'Now',
         ),
       );
@@ -129,7 +149,7 @@ class ChatService extends ChangeNotifier {
       socket?.emit('send_message', {
         'room': currentRoom,
         'sender': userName,
-        'message': text,
+        'text': text,
       });
       // Clear the "typing" status for others immediately after sending
       sendTypingUpdate('');

@@ -145,9 +145,9 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
 
             // Forgot my password
-            Align(
+            const Align(
               alignment: Alignment.centerLeft,
-              child: const _ForgotPasswordButton(),
+              child: _ForgotPasswordButton(),
             ),
 
             const SizedBox(height: 40),
@@ -164,7 +164,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 20),
 
             // Sign Up Button
-            _ActionButton(
+            const _ActionButton(
               text: 'Sign up',
               color: AppPrimaryColor,
               isSecondary: true,
