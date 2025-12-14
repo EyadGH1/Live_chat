@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:namer_app/theme/app_colors.dart'; // Keep your existing theme import
-//import 'signup_screen.dart'; // Make sure you import your SignupScreen
+import 'signup_screen.dart'; // Make sure you import your SignupScreen
 import 'package:flutter/foundation.dart'; // Required for kIsWeb and defaultTargetPlatform
 
 class LoginScreen extends StatefulWidget {
@@ -165,16 +165,16 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 20),
 
             // Sign Up Button
-            const _ActionButton(
+            _ActionButton(
               text: 'Sign up',
               color: AppPrimaryColor,
               isSecondary: true,
-              // onPressed: () {
-              //   Navigator.push(
-              //     context,
-              //     MaterialPageRoute(builder: (context) => SignupPage()),
-              //   );
-              //},
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => SignupPage()),
+                );
+              },
             ),
           ],
         ),
