@@ -1,55 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:namer_app/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:namer_app/helpers/logo.dart';
+import 'package:namer_app/helpers/InputField.dart';
+import 'package:namer_app/theme/app_colors.dart';
+import 'package:namer_app/helpers/action_button.dart';
 
 class SignupPage extends StatefulWidget {
   const SignupPage({super.key});
 
   @override
   State<SignupPage> createState() => _SignupPageState();
-}
-
-class _LiveChatLogo extends StatelessWidget {
-  const _LiveChatLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          width: 100,
-          height: 100,
-          decoration: BoxDecoration(
-            color: AppPrimaryColor.withOpacity(0.1),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: AppPrimaryColor.withOpacity(0.4),
-              width: 2,
-            ),
-          ),
-          child: const Center(
-            child: Icon(
-              Icons.chat_bubble_outline,
-              color: AppPrimaryColor,
-              size: 50,
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'LiveChat',
-          style: TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _SignupPageState extends State<SignupPage> {
@@ -165,7 +128,7 @@ class _SignupPageState extends State<SignupPage> {
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            const _LiveChatLogo(),
+            const LiveChatLogo(),
             const SizedBox(height: 60),
             const Text(
               'Create Account',
@@ -176,67 +139,32 @@ class _SignupPageState extends State<SignupPage> {
               ),
             ),
             const SizedBox(height: 40),
-            _buildField(_usernameController, 'Username', Icons.person),
+            InputField(
+              hintText: 'Username',
+              icon: Icons.person_outline,
+              controller: _usernameController,
+            ),
             const SizedBox(height: 16),
-            _buildField(_emailController, 'Email', Icons.email),
+            InputField(
+              hintText: 'Email',
+              icon: Icons.email_outlined,
+              controller: _emailController,
+            ),
             const SizedBox(height: 16),
-            _buildField(
-              _passwordController,
-              'Password',
-              Icons.lock,
+            InputField(
+              hintText: 'Password',
+              icon: Icons.lock_outline,
+              controller: _passwordController,
               isPassword: true,
             ),
             const SizedBox(height: 30),
-            SizedBox(
-              width: double.infinity,
-              height: 55,
-              child: ElevatedButton(
-                onPressed: _isLoading ? null : _handleSignup,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.deepPurple,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: _isLoading
-                    ? const CircularProgressIndicator(
-                        color: Colors.white,
-                        strokeWidth: 2,
-                      )
-                    : const Text(
-                        'Sign Up',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-              ),
+            ActionButton(
+              text: 'Sign Up',
+              color: AppPrimaryColor,
+              isLoading: _isLoading,
+              onPressed: _handleSignup,
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildField(
-    TextEditingController controller,
-    String hint,
-    IconData icon, {
-    bool isPassword = false,
-  }) {
-    return TextField(
-      controller: controller,
-      obscureText: isPassword,
-      style: const TextStyle(color: Colors.white),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(color: Colors.grey[600]),
-        filled: true,
-        fillColor: Colors.white.withOpacity(0.08),
-        prefixIcon: Icon(icon, color: Colors.deepPurple),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
         ),
       ),
     );

@@ -5,19 +5,21 @@ import 'package:go_router/go_router.dart';
 import 'package:namer_app/theme/app_colors.dart';
 import 'signup_screen.dart';
 import 'package:flutter/foundation.dart'; // Required for kIsWeb and defaultTargetPlatform
+import 'package:namer_app/helpers/logo.dart';
+import 'package:namer_app/helpers/InputField.dart';
+import 'package:namer_app/helpers/action_button.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  State<LoginScreen> createState() => LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class LoginScreenState extends State<LoginScreen> {
   //controllers
   final TextEditingController _identifierController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-
   bool _isLoading = false;
 
   //configuration for server URL
@@ -122,24 +124,24 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 50),
 
             // LiveChat Logo and Text
-            const _LiveChatLogo(),
+            const LiveChatLogo(),
 
             const SizedBox(height: 60),
 
             // Username/Email/Phone Input Field
-            _InputField(
-              controller: _identifierController, //connected Controller
+            InputField(
               hintText: 'Username',
               icon: Icons.person_outline,
+              controller: _identifierController,
             ),
 
             const SizedBox(height: 20),
 
             // Password Input Field
-            _InputField(
-              controller: _passwordController, //Connected Controller
+            InputField(
               hintText: 'Password',
               icon: Icons.lock_outline,
+              controller: _passwordController,
               isPassword: true,
             ),
 
@@ -152,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 40),
 
             // Login Button
-            _ActionButton(
+            ActionButton(
               text: 'Login',
               icon: Icons.vpn_key_outlined,
               color: AppPrimaryColor,
@@ -163,7 +165,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 20),
 
             // Sign Up Button
-            _ActionButton(
+            ActionButton(
               text: 'Sign up',
               color: AppPrimaryColor,
               isSecondary: true,
@@ -182,136 +184,6 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 // helper widget
-
-class _LiveChatLogo extends StatelessWidget {
-  const _LiveChatLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          width: 100,
-          height: 100,
-          decoration: BoxDecoration(
-            color: AppPrimaryColor.withOpacity(0.1),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: AppPrimaryColor.withOpacity(0.4),
-              width: 2,
-            ),
-          ),
-          child: const Center(
-            child: Icon(
-              Icons.chat_bubble_outline,
-              color: AppPrimaryColor,
-              size: 50,
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'LiveChat',
-          style: TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _InputField extends StatelessWidget {
-  final String hintText;
-  final IconData icon;
-  final bool isPassword;
-  final TextEditingController? controller; // Added Controller
-
-  const _InputField({
-    required this.hintText,
-    required this.icon,
-    this.isPassword = false,
-    this.controller,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      obscureText: isPassword,
-      style: const TextStyle(color: Colors.white),
-      decoration: InputDecoration(
-        hintText: hintText,
-        hintStyle: TextStyle(color: Colors.grey[600]),
-        filled: true,
-        fillColor: Colors.white.withOpacity(0.1),
-        prefixIcon: Icon(icon, color: AppPrimaryColor),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15.0),
-          borderSide: BorderSide.none,
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 15,
-        ),
-      ),
-    );
-  }
-}
-
-class _ActionButton extends StatelessWidget {
-  final String text;
-  final IconData? icon;
-  final Color color;
-  final bool isSecondary;
-  final VoidCallback? onPressed;
-  final bool isLoading;
-  const _ActionButton({
-    required this.text,
-    this.icon,
-    required this.color,
-    this.isSecondary = false,
-    this.onPressed,
-    this.isLoading = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 55,
-      child: ElevatedButton.icon(
-        onPressed: isLoading ? null : onPressed, // Disable if loading
-        icon: isLoading
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                    color: Colors.white, strokeWidth: 2))
-            : (icon != null
-                ? Icon(icon, color: Colors.white)
-                : const SizedBox.shrink()),
-        label: Text(
-          isLoading ? 'Please wait...' : text,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: isSecondary ? color.withOpacity(0.8) : color,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15.0),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _ForgotPasswordButton extends StatelessWidget {
   const _ForgotPasswordButton();
 
