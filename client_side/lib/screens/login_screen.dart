@@ -1,9 +1,9 @@
 import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
-import 'package:namer_app/theme/app_colors.dart'; // Keep your existing theme import
-import 'signup_screen.dart'; // Make sure you import your SignupScreen
+import 'package:namer_app/theme/app_colors.dart';
+import 'signup_screen.dart';
 import 'package:flutter/foundation.dart'; // Required for kIsWeb and defaultTargetPlatform
 
 class LoginScreen extends StatefulWidget {
@@ -14,21 +14,19 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  // --- CONTROLLERS ---
+  //controllers
   final TextEditingController _identifierController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
   bool _isLoading = false;
 
-  //CONFIGURATION
-  // 1. If you are using a PHYSICAL DEVICE, set this to true and enter your IP below.
+  //configuration for server URL
+  // 1. If you are using a physical devie set this to true and enter your IP below.
   static const bool _usePhysicalDevice = false;
-  static const String _physicalDeviceIp =
-      'http://192.168.1.5:3000'; // CHANGE THIS for real phones
+  static const String _physicalDeviceIp = 'http://192.168.1.5:3000';
 
   // 2. Automatic Detection Logic
   String get _baseUrl {
-    // If we forced physical device mode, use that IP
     if (_usePhysicalDevice) {
       return _physicalDeviceIp;
     }
@@ -38,12 +36,12 @@ class _LoginScreenState extends State<LoginScreen> {
       return 'http://localhost:3000';
     }
 
-    // Check if running on Android (Emulator)
+    // Check if running on Android Emulator
     else if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:3000';
     }
 
-    // Check if running on iOS (Simulator)
+    // Check if running on iOS Simulator
     else if (defaultTargetPlatform == TargetPlatform.iOS) {
       return 'http://127.0.0.1:3000';
     }
@@ -78,7 +76,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (response.statusCode == 200) {
-        // SUCCESS
+        // success
         final data = jsonDecode(response.body);
         print("Login Success: $data");
 
@@ -91,7 +89,7 @@ class _LoginScreenState extends State<LoginScreen> {
           context.go("/home");
         }
       } else {
-        // ERROR
+        // error
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -101,7 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       }
     } catch (e) {
-      // NETWORK ERROR
+      // network error
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Connection Error. Check server.')),
@@ -130,7 +128,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
             // Username/Email/Phone Input Field
             _InputField(
-              controller: _identifierController, // <--- Connected Controller
+              controller: _identifierController, //connected Controller
               hintText: 'Username',
               icon: Icons.person_outline,
             ),
@@ -183,7 +181,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-// --- HELPER WIDGETS (Updated to accept controllers and actions) ---
+// helper widget
 
 class _LiveChatLogo extends StatelessWidget {
   const _LiveChatLogo();
@@ -249,7 +247,6 @@ class _InputField extends StatelessWidget {
         hintStyle: TextStyle(color: Colors.grey[600]),
         filled: true,
         fillColor: Colors.white.withOpacity(0.1),
-        // I fixed a bug here: used 'icon' variable instead of hardcoded person_outline
         prefixIcon: Icon(icon, color: AppPrimaryColor),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15.0),
@@ -269,9 +266,8 @@ class _ActionButton extends StatelessWidget {
   final IconData? icon;
   final Color color;
   final bool isSecondary;
-  final VoidCallback? onPressed; // Added callback
-  final bool isLoading; // Added loading state
-
+  final VoidCallback? onPressed;
+  final bool isLoading;
   const _ActionButton({
     required this.text,
     this.icon,
