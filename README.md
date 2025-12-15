@@ -20,7 +20,7 @@ This section maps the student names to their corresponding GitHub usernames.
 | Eyad Ghwanmeh             | `EyadGH1`  |
 | Alberto del Real Martín   | `del-Real`  |
 | Luis Terrados Nieto       | `luisterrados`  |
-| Baraa Hemaid              | `-`  |
+| Baraa Hemaid              | `BaraHatem`  |
 
 ---
 
