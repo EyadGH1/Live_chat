@@ -1,34 +1,34 @@
 import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
-import 'package:namer_app/theme/app_colors.dart'; // Keep your existing theme import
-import 'signup_screen.dart'; // Make sure you import your SignupScreen
+import 'package:namer_app/theme/app_colors.dart';
+import 'signup_screen.dart';
 import 'package:flutter/foundation.dart'; // Required for kIsWeb and defaultTargetPlatform
+import 'package:namer_app/helpers/logo.dart';
+import 'package:namer_app/helpers/InputField.dart';
+import 'package:namer_app/helpers/action_button.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  State<LoginScreen> createState() => LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
-  // --- CONTROLLERS ---
+class LoginScreenState extends State<LoginScreen> {
+  //controllers
   final TextEditingController _identifierController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-
   bool _isLoading = false;
 
-  //CONFIGURATION
-  // 1. If you are using a PHYSICAL DEVICE, set this to true and enter your IP below.
+  //configuration for server URL
+  // 1. If you are using a physical devie set this to true and enter your IP below.
   static const bool _usePhysicalDevice = false;
-  static const String _physicalDeviceIp =
-      'http://192.168.1.5:3000'; // CHANGE THIS for real phones
+  static const String _physicalDeviceIp = 'http://192.168.1.5:3000';
 
   // 2. Automatic Detection Logic
   String get _baseUrl {
-    // If we forced physical device mode, use that IP
     if (_usePhysicalDevice) {
       return _physicalDeviceIp;
     }
@@ -38,12 +38,12 @@ class _LoginScreenState extends State<LoginScreen> {
       return 'http://localhost:3000';
     }
 
-    // Check if running on Android (Emulator)
+    // Check if running on Android Emulator
     else if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:3000';
     }
 
-    // Check if running on iOS (Simulator)
+    // Check if running on iOS Simulator
     else if (defaultTargetPlatform == TargetPlatform.iOS) {
       return 'http://127.0.0.1:3000';
     }
@@ -78,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (response.statusCode == 200) {
-        // SUCCESS
+        // success
         final data = jsonDecode(response.body);
         print("Login Success: $data");
 
@@ -91,7 +91,7 @@ class _LoginScreenState extends State<LoginScreen> {
           context.go("/home");
         }
       } else {
-        // ERROR
+        // error
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -101,7 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       }
     } catch (e) {
-      // NETWORK ERROR
+      // network error
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Connection Error. Check server.')),
@@ -124,24 +124,24 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 50),
 
             // LiveChat Logo and Text
-            const _LiveChatLogo(),
+            const LiveChatLogo(),
 
             const SizedBox(height: 60),
 
             // Username/Email/Phone Input Field
-            _InputField(
-              controller: _identifierController, // <--- Connected Controller
+            InputField(
               hintText: 'Username',
               icon: Icons.person_outline,
+              controller: _identifierController,
             ),
 
             const SizedBox(height: 20),
 
             // Password Input Field
-            _InputField(
-              controller: _passwordController, //Connected Controller
+            InputField(
               hintText: 'Password',
               icon: Icons.lock_outline,
+              controller: _passwordController,
               isPassword: true,
             ),
 
@@ -154,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 40),
 
             // Login Button
-            _ActionButton(
+            ActionButton(
               text: 'Login',
               icon: Icons.vpn_key_outlined,
               color: AppPrimaryColor,
@@ -165,7 +165,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 20),
 
             // Sign Up Button
-            _ActionButton(
+            ActionButton(
               text: 'Sign up',
               color: AppPrimaryColor,
               isSecondary: true,
@@ -183,139 +183,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-// --- HELPER WIDGETS (Updated to accept controllers and actions) ---
-
-class _LiveChatLogo extends StatelessWidget {
-  const _LiveChatLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          width: 100,
-          height: 100,
-          decoration: BoxDecoration(
-            color: AppPrimaryColor.withOpacity(0.1),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: AppPrimaryColor.withOpacity(0.4),
-              width: 2,
-            ),
-          ),
-          child: const Center(
-            child: Icon(
-              Icons.chat_bubble_outline,
-              color: AppPrimaryColor,
-              size: 50,
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'LiveChat',
-          style: TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _InputField extends StatelessWidget {
-  final String hintText;
-  final IconData icon;
-  final bool isPassword;
-  final TextEditingController? controller; // Added Controller
-
-  const _InputField({
-    required this.hintText,
-    required this.icon,
-    this.isPassword = false,
-    this.controller,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      obscureText: isPassword,
-      style: const TextStyle(color: Colors.white),
-      decoration: InputDecoration(
-        hintText: hintText,
-        hintStyle: TextStyle(color: Colors.grey[600]),
-        filled: true,
-        fillColor: Colors.white.withOpacity(0.1),
-        // I fixed a bug here: used 'icon' variable instead of hardcoded person_outline
-        prefixIcon: Icon(icon, color: AppPrimaryColor),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15.0),
-          borderSide: BorderSide.none,
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 15,
-        ),
-      ),
-    );
-  }
-}
-
-class _ActionButton extends StatelessWidget {
-  final String text;
-  final IconData? icon;
-  final Color color;
-  final bool isSecondary;
-  final VoidCallback? onPressed; // Added callback
-  final bool isLoading; // Added loading state
-
-  const _ActionButton({
-    required this.text,
-    this.icon,
-    required this.color,
-    this.isSecondary = false,
-    this.onPressed,
-    this.isLoading = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 55,
-      child: ElevatedButton.icon(
-        onPressed: isLoading ? null : onPressed, // Disable if loading
-        icon: isLoading
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                    color: Colors.white, strokeWidth: 2))
-            : (icon != null
-                ? Icon(icon, color: Colors.white)
-                : const SizedBox.shrink()),
-        label: Text(
-          isLoading ? 'Please wait...' : text,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: isSecondary ? color.withOpacity(0.8) : color,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15.0),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
+// helper widget
 class _ForgotPasswordButton extends StatelessWidget {
   const _ForgotPasswordButton();
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:namer_app/router.dart';
 import 'package:namer_app/theme/app_colors.dart';
+import 'package:namer_app/helpers/action_button.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -60,32 +61,13 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 20),
 
               // Create a group button
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    // TODO: Navigate to create group screen
-                  },
-                  icon: const Icon(
-                    Icons.group_add_outlined,
-                    color: Colors.black,
-                  ),
-                  label: const Text(
-                    'Create a group',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black,
-                    ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppPrimaryColor,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15.0),
-                    ),
-                  ),
-                ),
+              ActionButton(
+                text: 'Create a group',
+                icon: Icons.group_add_outlined,
+                color: AppPrimaryColor,
+                onPressed: () {
+                  // TODO: Navigate to create group screen
+                },
               ),
 
               const SizedBox(height: 15),

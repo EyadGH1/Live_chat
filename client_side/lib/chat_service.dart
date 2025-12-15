@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'dart:io' show Platform;
 
-// UTILITY: DEBOUNCER (Included here to prevent missing file errors)
 class Debouncer {
   final int milliseconds;
   Timer? _timer;
@@ -20,43 +19,34 @@ class Debouncer {
   }
 }
 
-// MODEL: MESSAGE
 class Message {
   final String chat;
   final String sender;
   final String text;
   final String timestamp;
 
-  Message({
-    required this.chat,
-    required this.sender,
-    required this.text,
-    required this.timestamp
-  });
+  Message(
+      {required this.chat,
+      required this.sender,
+      required this.text,
+      required this.timestamp});
 }
 
-// SERVICE: CHAT LOGIC
+// chat logic and state management
 class ChatService extends ChangeNotifier {
-
-static String get serverUrl {
-  if (kIsWeb) {
-
-    return 'http://localhost:3000';
-
-  }else if (Platform.isAndroid || Platform.isIOS) {
-
-    return 'http://10.0.2.2:3000';
-
-  } else if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
-
-    return 'http://172.16.2.121:3000'; // REPLACE with your machine IP
-
-  } else {
-    return 'http://localhost:3000';
+  static String get serverUrl {
+    if (kIsWeb) {
+      return 'http://localhost:3000';
+    } else if (Platform.isAndroid || Platform.isIOS) {
+      return 'http://10.0.2.2:3000';
+    } else if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
+      return 'http://172.16.2.121:3000'; //your machine IP
+    } else {
+      return 'http://localhost:3000';
+    }
   }
-}
 
-final url = serverUrl;
+  final url = serverUrl;
 
   IO.Socket? socket;
   String? currentRoom;
@@ -70,7 +60,7 @@ final url = serverUrl;
   String otherUserTyping = ''; // The name of the person typing
   final Debouncer _typingDebouncer = Debouncer(milliseconds: 100);
 
-  // 1. CONNECT
+  // connect to server
   void connect() {
     socket = IO.io(
       serverUrl,
@@ -88,23 +78,22 @@ final url = serverUrl;
       notifyListeners();
     });
 
-    // 2. LISTEN FOR MESSAGES
+    // listen for incoming messages
     socket?.on('receive_message', (data) {
       messages.add(
         Message(
-          chat: data['chat'],
-          sender: data['sender'],
-          text: data['text'],
-          timestamp: data['timestamp']
-        ),
+            chat: data['chat'],
+            sender: data['sender'],
+            text: data['text'],
+            timestamp: data['timestamp']),
       );
-      // If we receive a message, clear the "typing" indicator immediately
+      // If we receive a message, clear the typing indicator immediately
       otherUserDraft = '';
       otherUserTyping = '';
       notifyListeners();
     });
 
-    // 3. LISTEN FOR LIVE TYPING (The Feature you want)
+    // listen for typing updates
     socket?.on('current_draft', (data) {
       otherUserDraft = data['draft'] ?? '';
       otherUserTyping = data['sender'] ?? '';
@@ -136,14 +125,14 @@ final url = serverUrl;
     });
   }
 
-  // 4. JOIN ROOM
+  // join room
   void joinRoom(String room) {
     if (socket?.connected == true) {
       socket?.emit('join_room', room);
     }
   }
 
-  // 5. SEND MESSAGE
+  // send message
   void sendMessage(String text) {
     if (currentRoom != null && socket?.connected == true) {
       socket?.emit('send_message', {
@@ -156,7 +145,7 @@ final url = serverUrl;
     }
   }
 
-  // 6. SEND TYPING UPDATE (Debounced)
+  // typing update
   void sendTypingUpdate(String text) {
     if (currentRoom != null && socket?.connected == true) {
       _typingDebouncer.run(() {
