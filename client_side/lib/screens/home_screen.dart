@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:namer_app/router.dart';
 import 'package:namer_app/theme/app_colors.dart';
 import 'package:namer_app/helpers/action_button.dart';
+import 'create_group.dart';
+import 'package:namer_app/helpers/search_bar.dart';
+import 'package:namer_app/helpers/filter_helper.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -13,7 +16,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
 
-  // Sample chat data - replace with your actual data source
+  // Sample chat data
   final List<ChatItem> _chats = [
     ChatItem(
       name: 'Andre',
@@ -41,8 +44,21 @@ class _HomeScreenState extends State<HomeScreen> {
       color: Colors.yellow,
     ),
   ];
+  List<ChatItem> _foundChats = [];
 
   @override
+  void initState() {
+    super.initState();
+
+    _foundChats = _chats;
+  }
+
+  void runFilter(String enteredKeyword) {
+    setState(() {
+      _foundChats = filterItems(_chats, enteredKeyword, (chat) => chat.name);
+    });
+  }
+
   void dispose() {
     _searchController.dispose();
     super.dispose();
@@ -66,31 +82,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icons.group_add_outlined,
                 color: AppPrimaryColor,
                 onPressed: () {
-                  // TODO: Navigate to create group screen
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => (NewGroupScreen())),
+                  );
                 },
               ),
 
               const SizedBox(height: 15),
 
-              // Search bar
-              TextField(
+              CustomSearchBar(
                 controller: _searchController,
-                style: const TextStyle(color: Colors.black87),
-                decoration: InputDecoration(
-                  hintText: 'Search ...',
-                  hintStyle: TextStyle(color: Colors.grey[600]),
-                  filled: true,
-                  fillColor: Colors.grey[200],
-                  prefixIcon: Icon(Icons.search, color: Colors.grey[600]),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15.0),
-                    borderSide: BorderSide.none,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 15,
-                  ),
-                ),
+                onChanged: (value) {
+                  runFilter(value);
+                },
               ),
 
               const SizedBox(height: 30),
@@ -128,11 +133,11 @@ class _HomeScreenState extends State<HomeScreen> {
               // Chat list
               Expanded(
                 child: ListView.separated(
-                  itemCount: _chats.length,
+                  itemCount: _foundChats.length,
                   separatorBuilder: (context, index) =>
                       const SizedBox(height: 12),
                   itemBuilder: (context, index) {
-                    final chat = _chats[index];
+                    final chat = _foundChats[index];
                     return _ChatTile(
                       chat: chat,
                       onTap: () {
