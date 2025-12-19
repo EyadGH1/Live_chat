@@ -52,18 +52,11 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void runFilter(String enteredKeyword) {
-    setState(() {
-      if (enteredKeyword.isEmpty) {
-        _foundChats = _chats;
-      } else {
-        _foundChats = _chats
-            .where((chat) =>
-                chat.name.toLowerCase().contains(enteredKeyword.toLowerCase()))
-            .toList();
-      }
-    });
-  }
+void runFilter(String enteredKeyword) {
+  setState(() {
+    _foundChats = filterItems(_chats, enteredKeyword, (chat) => chat.name);
+  });
+}
 
   @override
   void dispose() {
