@@ -15,7 +15,7 @@ export const createChat = async (req, res) => {
       return res.status(400).json({ error: 'Group chats require a name.' });
     }
 
-    // Auto-generate join code if creating a group
+    // join code if creating a group
     let finalJoinCode = joinCode;
     if (isGroup && !joinCode) {
       finalJoinCode = crypto.randomBytes(3).toString('hex');
@@ -61,7 +61,7 @@ export const getChatsByUserId = async (req, res) => {
             ? {
                 _id: lastMessage._id,
                 text: lastMessage.text,
-                sender: lastMessage.sender.username,
+                sender: lastMessage.sender?.username ?? 'Unknown user',
                 createdAt: lastMessage.createdAt
               }
             : null, // if no messages yet

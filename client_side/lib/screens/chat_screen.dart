@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../chat_service.dart';
+import '../services/chat_service.dart';
 import 'package:namer_app/theme/app_colors.dart';
 
 

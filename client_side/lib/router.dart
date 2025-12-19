@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:namer_app/auth_service.dart';
+import 'package:namer_app/services/auth_service.dart';
 import 'package:namer_app/screens/chat_screen.dart';
 import 'package:namer_app/screens/home_screen.dart';
 import 'package:namer_app/screens/login_screen.dart';
