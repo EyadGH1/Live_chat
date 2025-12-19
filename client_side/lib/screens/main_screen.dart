@@ -12,10 +12,8 @@ class MainScreen extends StatelessWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: (index) {
-          // This switches branches while preserving state
           navigationShell.goBranch(
             index,
-            // Typical behavior: if you tap the active tab, it resets the stack
             initialLocation: index == navigationShell.currentIndex,
           );
         },

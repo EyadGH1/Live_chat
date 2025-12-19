@@ -4,7 +4,6 @@ export const initializeSocket = (io) => {
     io.on('connection', (socket) => {
     console.log(`User connected: ${socket.id}`);
     
-    // 1. ROOM JOINING
     socket.on('join_room', (roomName) => {
         // Leave any previous rooms before joining a new one
         for (const room of socket.rooms) {
@@ -22,7 +21,6 @@ export const initializeSocket = (io) => {
         socket.emit('room_joined', roomName);
     });
     
-    // 2. MESSAGE SENDING (and 3. ROOM BROADCASTING)
     socket.on('send_message', async (data) => {
         const { room, sender, text } = data;
         
@@ -50,7 +48,6 @@ export const initializeSocket = (io) => {
         }
     });
     
-    //  LIVE TYPING LOGIC 
     socket.on('typing_update', (data) => {
         const { room, sender, draft } = data;
         console.log(`[${room}] ${sender} is typing: ${draft}`);    
@@ -63,7 +60,6 @@ export const initializeSocket = (io) => {
         }
     });
     
-    // 4. DISCONNECTION
     socket.on('disconnect', () => {
         console.log(`User disconnected: ${socket.id}`);
     });

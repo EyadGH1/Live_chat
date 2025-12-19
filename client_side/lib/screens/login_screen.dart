@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:namer_app/auth_service.dart';
 import 'package:namer_app/theme/app_colors.dart';
 import 'signup_screen.dart';
 import 'package:flutter/foundation.dart'; // Required for kIsWeb and defaultTargetPlatform
@@ -22,33 +23,26 @@ class LoginScreenState extends State<LoginScreen> {
   final TextEditingController _passwordController = TextEditingController();
   bool _isLoading = false;
 
-  //configuration for server URL
-  // 1. If you are using a physical devie set this to true and enter your IP below.
   static const bool _usePhysicalDevice = false;
   static const String _physicalDeviceIp = 'http://192.168.1.5:3000';
 
-  // 2. Automatic Detection Logic
   String get _baseUrl {
     if (_usePhysicalDevice) {
       return _physicalDeviceIp;
     }
 
-    // Check if running on Web
     if (kIsWeb) {
       return 'http://localhost:3000';
     }
 
-    // Check if running on Android Emulator
     else if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:3000';
     }
 
-    // Check if running on iOS Simulator
     else if (defaultTargetPlatform == TargetPlatform.iOS) {
       return 'http://127.0.0.1:3000';
     }
 
-    // Fallback for other platforms
     return 'http://localhost:3000';
   }
 
@@ -81,6 +75,12 @@ class LoginScreenState extends State<LoginScreen> {
         // success
         final data = jsonDecode(response.body);
         print("Login Success: $data");
+
+        await AuthService().saveUserData(
+          id: data['user']['id'], 
+          username: data['user']['username'], 
+          email: data['user']['email']
+          );
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

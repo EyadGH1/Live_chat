@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:namer_app/auth_service.dart';
 import 'package:namer_app/screens/chat_screen.dart';
 import 'package:namer_app/screens/home_screen.dart';
 import 'package:namer_app/screens/login_screen.dart';
@@ -11,8 +12,25 @@ final _shellNavigatorChatsKey = GlobalKey<NavigatorState>(debugLabel: 'home');
 final _shellNavigatorSettingsKey = GlobalKey<NavigatorState>(debugLabel: 'settings');
 
 final router = GoRouter (
-  initialLocation: '/login',
+  initialLocation: '/home',
   navigatorKey: _rootNavigatorKey,
+    redirect: (context, state) async {
+    final authService = AuthService();
+    final isLoggedIn = await authService.isLoggedIn();
+    final isOnLoginPage = state.matchedLocation == '/login';
+
+    // If not logged in and not on login page, redirect to login
+    if (!isLoggedIn && !isOnLoginPage) {
+      return '/login';
+    }
+
+    // If logged in and on login page, redirect to home
+    if (isLoggedIn && isOnLoginPage) {
+      return '/home';
+    }
+
+    return null;
+  },
   routes: [
     GoRoute(
       path: '/login',
