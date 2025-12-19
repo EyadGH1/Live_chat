@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:namer_app/api_config.dart';
 import 'package:namer_app/helpers/logo.dart';
 import 'package:namer_app/helpers/InputField.dart';
 import 'package:namer_app/theme/app_colors.dart';
@@ -21,22 +22,6 @@ class _SignupPageState extends State<SignupPage> {
   final TextEditingController _passwordController = TextEditingController();
 
   bool _isLoading = false;
-
-  static const bool _usePhysicalDevice = false;
-  static const String _physicalDeviceIp = 'http://192.168.1.5:3000';
-
-  String get _baseUrl {
-    if (_usePhysicalDevice) return _physicalDeviceIp;
-
-    if (kIsWeb) {
-      return 'http://localhost:3000';
-    } else if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:3000';
-    } else if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'http://127.0.0.1:3000';
-    }
-    return 'http://localhost:3000';
-  }
 
   bool _isValidEmail(String email) {
     final regex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
@@ -81,7 +66,7 @@ class _SignupPageState extends State<SignupPage> {
     });
 
     try {
-      final url = Uri.parse('$_baseUrl/users/create');
+      final url = Uri.parse('${ApiConfig.baseUrl}/users/create');
 
       final response = await http.post(
         url,

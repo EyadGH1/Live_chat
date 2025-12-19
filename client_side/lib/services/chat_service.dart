@@ -55,7 +55,6 @@ class ChatService extends ChangeNotifier {
   // Generate a random username for this session
   String userName = '693ac8942e27d7506ac91093';
 
-  // LIVE TYPING STATE
   String otherUserDraft = '';
   String otherUserTyping = ''; // The name of the person typing
   final Debouncer _typingDebouncer = Debouncer(milliseconds: 100);
@@ -78,7 +77,6 @@ class ChatService extends ChangeNotifier {
       notifyListeners();
     });
 
-    // listen for incoming messages
     socket?.on('receive_message', (data) {
       messages.add(
         Message(
@@ -93,7 +91,6 @@ class ChatService extends ChangeNotifier {
       notifyListeners();
     });
 
-    // listen for typing updates
     socket?.on('current_draft', (data) {
       otherUserDraft = data['draft'] ?? '';
       otherUserTyping = data['sender'] ?? '';
@@ -125,14 +122,12 @@ class ChatService extends ChangeNotifier {
     });
   }
 
-  // join room
   void joinRoom(String room) {
     if (socket?.connected == true) {
       socket?.emit('join_room', room);
     }
   }
 
-  // send message
   void sendMessage(String text) {
     if (currentRoom != null && socket?.connected == true) {
       socket?.emit('send_message', {
@@ -145,7 +140,6 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  // typing update
   void sendTypingUpdate(String text) {
     if (currentRoom != null && socket?.connected == true) {
       _typingDebouncer.run(() {

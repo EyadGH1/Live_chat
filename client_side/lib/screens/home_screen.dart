@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:namer_app/models/chat.dart';
 import 'package:namer_app/router.dart';
+import 'package:namer_app/services/homepage_service.dart';
 import 'package:namer_app/theme/app_colors.dart';
 import 'package:namer_app/helpers/action_button.dart';
 import 'create_group.dart';
@@ -15,50 +17,48 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final HomepageService _homepageService = HomepageService();
 
-  // Sample chat data
-  final List<ChatItem> _chats = [
-    ChatItem(
-      name: 'Andre',
-      lastMessage: 'how you doing? i\'m...',
-      color: Colors.blue,
-    ),
-    ChatItem(
-      name: 'Alberto',
-      lastMessage: 'where are u? come...',
-      color: Colors.red,
-    ),
-    ChatItem(
-      name: 'Arturo',
-      lastMessage: 'yoo. i sent you a pi...',
-      color: Colors.orange,
-    ),
-    ChatItem(
-      name: 'Eyad',
-      lastMessage: 'tomorrow is my rou...',
-      color: Colors.green,
-    ),
-    ChatItem(
-      name: 'Baara',
-      lastMessage: 'call me when u can',
-      color: Colors.yellow,
-    ),
-  ];
-  List<ChatItem> _foundChats = [];
+  List<ChatModel > _chats = [];
+  List<ChatModel> _foundChats = [];
+  bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-
-    _foundChats = _chats;
+    _loadChats();
   }
 
-  void runFilter(String enteredKeyword) {
+  Future<void> _loadChats() async {
     setState(() {
-      _foundChats = filterItems(_chats, enteredKeyword, (chat) => chat.name);
+      _isLoading = true;
+      _errorMessage = null;
     });
+
+    try {
+      final chats = await _homepageService.getUserChats();
+      setState(() {
+        _chats = chats;
+        _foundChats = chats;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _errorMessage = e.toString();
+        print(_errorMessage);
+        _isLoading = false;
+      });
+    }
   }
 
+void runFilter(String enteredKeyword) {
+  setState(() {
+    _foundChats = filterItems(_chats, enteredKeyword, (chat) => chat.name);
+  });
+}
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
@@ -132,20 +132,54 @@ class _HomeScreenState extends State<HomeScreen> {
 
               // Chat list
               Expanded(
-                child: ListView.separated(
-                  itemCount: _foundChats.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final chat = _foundChats[index];
-                    return _ChatTile(
-                      chat: chat,
-                      onTap: () {
-                        router.go('/home/chat');
-                      },
-                    );
-                  },
-                ),
+                child: _isLoading
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                          color: AppPrimaryColor,
+                        ),
+                      )
+                    : _errorMessage != null
+                        ? Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Text(
+                                  'Error loading chats',
+                                  style: TextStyle(color: Colors.red),
+                                ),
+                                const SizedBox(height: 10),
+                                ElevatedButton(
+                                  onPressed: _loadChats,
+                                  child: const Text('Retry'),
+                                ),
+                              ],
+                            ),
+                          )
+                        : _foundChats.isEmpty
+                            ? const Center(
+                                child: Text(
+                                  'No chats yet',
+                                  style: TextStyle(color: Colors.grey),
+                                ),
+                              )
+                            : RefreshIndicator(
+                                onRefresh: _loadChats,
+                                color: AppPrimaryColor,
+                                child: ListView.separated(
+                                  itemCount: _foundChats.length,
+                                  separatorBuilder: (context, index) =>
+                                      const SizedBox(height: 12),
+                                  itemBuilder: (context, index) {
+                                    final chat = _foundChats[index];
+                                    return _ChatTile(
+                                      chat: chat,
+                                      onTap: () {
+                                        router.go('/home/chat');
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
               ),
             ],
           ),
@@ -156,7 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _ChatTile extends StatelessWidget {
-  final ChatItem chat;
+  final ChatModel chat;
   final VoidCallback onTap;
 
   const _ChatTile({
@@ -168,27 +202,30 @@ class _ChatTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(15.0),
+      borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.grey[800],
-          borderRadius: BorderRadius.circular(15.0),
+          color: Colors.white.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [
             // Avatar
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: chat.color,
-                shape: BoxShape.circle,
+            CircleAvatar(
+              radius: 28,
+              backgroundColor: AppPrimaryColor,
+              child: Text(
+                chat.name[0].toUpperCase(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-            const SizedBox(width: 15),
-
-            // Name and message
+            const SizedBox(width: 12),
+            // Chat info
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,17 +233,17 @@ class _ChatTile extends StatelessWidget {
                   Text(
                     chat.name,
                     style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
                       color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    chat.lastMessage,
+                    chat.lastMessage?.text ?? 'No messages yet',
                     style: TextStyle(
-                      fontSize: 14,
                       color: Colors.grey[400],
+                      fontSize: 14,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -221,17 +258,3 @@ class _ChatTile extends StatelessWidget {
   }
 }
 
-// Data model for chat items
-class ChatItem {
-  final String name;
-  final String lastMessage;
-  final Color color;
-  final String? avatarUrl;
-
-  ChatItem({
-    required this.name,
-    required this.lastMessage,
-    required this.color,
-    this.avatarUrl,
-  });
-}
