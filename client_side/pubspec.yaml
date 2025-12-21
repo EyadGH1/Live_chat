@@ -4,20 +4,19 @@ publish_to: "none"
 version: 0.1.0
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: ">=3.0.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  
- 
+
   english_words: ^4.0.0
   provider: ^6.1.5+1
-  
- 
+
   socket_io_client: ^3.1.3 # This version helps avoid many compatibility issues
   go_router: ^17.0.1
   flutter_secure_storage: ^10.0.0
+  intl: ^0.20.2
 
 dev_dependencies:
   flutter_test:

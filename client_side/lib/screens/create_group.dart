@@ -17,7 +17,6 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
   final TextEditingController _groupNameController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
 
-  // Hardcoded list matching your screenshot
   final List<Contact> _contacts = [
     Contact(name: 'Alberto', color: const Color(0xFFD32F2F)), // Red
     Contact(name: 'Arturo', color: const Color(0xFFF57C00)), // Orange
@@ -168,7 +167,8 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
                         const Spacer(),
                         // Checkmark
                         if (contact.isSelected)
-                          Icon(Icons.check_circle, color: AppPrimaryColor),
+                          const Icon(Icons.check_circle,
+                              color: AppPrimaryColor),
                       ],
                     ),
                   ),
