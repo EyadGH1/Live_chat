@@ -30,6 +30,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    context.read<ChatService>().leaveChat();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -93,12 +94,13 @@ class _ChatScreenState extends State<ChatScreen> {
               itemCount: messages.length,
               itemBuilder: (context, index) {
                 final message = messages[index];
-                final bool isMe = message.senderId == myId; //
+                final bool isMe = message.senderId == myId;
 
                 return MessageBubble(
                   isMe: isMe,
                   message: message.text,
                   time: message.timestamp,
+                  status: message.status,
                 );
               },
             ),
@@ -199,13 +201,28 @@ class MessageBubble extends StatelessWidget {
   final bool isMe;
   final String message;
   final String time;
+  final String status;
 
   const MessageBubble({
     super.key,
     required this.isMe,
     required this.message,
     required this.time,
+    required this.status,
   });
+
+  Widget _buildStatusIcon(String status) {
+    switch (status) {
+      case 'sent':
+        return const Icon(Icons.done, size: 14, color: Colors.grey);
+      case 'delivered':
+        return const Icon(Icons.done_all, size: 14, color: Colors.grey);
+      case 'seen':
+        return const Icon(Icons.done_all, size: 14, color: AppPrimaryColor);
+      default:
+        return const SizedBox.shrink();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -238,9 +255,18 @@ class MessageBubble extends StatelessWidget {
           Padding(
             padding: EdgeInsets.only(
                 left: isMe ? 0 : 20, right: isMe ? 20 : 0, bottom: 8),
-            child: Text(
-              time,
-              style: const TextStyle(color: Colors.grey, fontSize: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  time,
+                  style: const TextStyle(color: Colors.grey, fontSize: 10),
+                ),
+                if (isMe) ...[
+                  const SizedBox(width: 4),
+                  _buildStatusIcon(status),
+                ],
+              ],
             ),
           ),
         ],

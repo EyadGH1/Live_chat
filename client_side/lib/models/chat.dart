@@ -5,8 +5,10 @@ class ChatModel {
   final bool isGroup;
   final String? joinCode;
   final List<Member>? members;
-  final LastMessage? lastMessage;
+  LastMessage? lastMessage;
   final DateTime? updatedAt;
+  bool isTyping;
+  int unreadCount; // Cambiado de bool hasUnread a int unreadCount
 
   ChatModel({
     required this.id,
@@ -17,6 +19,8 @@ class ChatModel {
     this.members,
     this.lastMessage,
     this.updatedAt,
+    this.isTyping = false,
+    this.unreadCount = 0,
   });
 
   factory ChatModel.fromJson(Map<String, dynamic> json,
@@ -63,6 +67,8 @@ class ChatModel {
       updatedAt: json['updatedAt'] != null
           ? DateTime.tryParse(json['updatedAt'].toString())
           : null,
+      isTyping: false,
+      unreadCount: 0,
     );
   }
 }
@@ -97,12 +103,14 @@ class LastMessage {
   final String id;
   final String text;
   final String sender;
+  final String status;
   final DateTime createdAt;
 
   LastMessage({
     required this.id,
     required this.text,
     required this.sender,
+    required this.status,
     required this.createdAt,
   });
 
@@ -114,6 +122,7 @@ class LastMessage {
       sender: json['sender'] is Map
           ? (json['sender']['username']?.toString() ?? 'Unknown')
           : (json['sender']?.toString() ?? 'Unknown'),
+      status: (json['status'] ?? 'sent').toString(),
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now()
           : DateTime.now(),

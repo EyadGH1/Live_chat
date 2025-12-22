@@ -4,20 +4,23 @@ import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:http/http.dart' as http;
 import '../api_config.dart';
 import 'auth_service.dart';
+import '../models/chat.dart';
 
 class MessageModel {
   final String senderId;
   final String text;
   final String timestamp;
+  String status;
 
   MessageModel(
-      {required this.senderId, required this.text, required this.timestamp});
+      {required this.senderId, required this.text, required this.timestamp, required this.status});
 
   factory MessageModel.fromJson(Map<String, dynamic> json) {
     return MessageModel(
       // Priority 1: 'sender' (from your DB), Priority 2: 'senderId' (from socket)
       senderId: (json['sender'] ?? json['senderId'] ?? '').toString(),
       text: (json['text'] ?? '').toString(),
+      status: (json['status'] ?? 'sent').toString(),
       timestamp: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'])
               .toLocal()
@@ -32,9 +35,11 @@ class ChatService extends ChangeNotifier {
   IO.Socket? socket;
   final AuthService _authService = AuthService();
 
+  List<ChatModel> chats = [];
   List<MessageModel> messages = [];
   String? userId;
   String? userName;
+  String? activeChatId;
 
   String otherUserTyping = "";
   String otherUserDraft = "";
@@ -51,7 +56,7 @@ class ChatService extends ChangeNotifier {
         ApiConfig.baseUrl,
         IO.OptionBuilder()
             .setTransports(['websocket', 'polling'])
-            .setQuery({'userId': userId})
+            .setQuery({'userId': userId}) // Crucial para la sala personal
             .enableAutoConnect()
             .build());
 
@@ -59,7 +64,80 @@ class ChatService extends ChangeNotifier {
 
     // Listen for live messages
     socket!.on('receive_message', (data) {
-      messages.insert(0, MessageModel.fromJson(data));
+      final newMessage = MessageModel.fromJson(data);
+      
+      // Solo manejamos el mensaje si es del chat que tenemos abierto
+      if (data['chatId'] == activeChatId) {
+        messages.insert(0, newMessage);
+        
+        if (newMessage.senderId != userId) {
+          markAsSeen(data['chatId']);
+        }
+        
+        messages = List.from(messages); // Forzar refresco visual
+        notifyListeners();
+      }
+    });
+
+    socket!.on('receive_message_global', (data) {
+      final String incomingChatId = data['chatId'];
+      final index = chats.indexWhere((c) => c.id == incomingChatId);
+      
+      if (index != -1) {
+        // Actualizar último mensaje
+        chats[index].lastMessage = LastMessage(
+          id: data['_id'],
+          text: data['text'],
+          sender: data['sender'],
+          status: data['status'] ?? 'sent',
+          createdAt: DateTime.parse(data['createdAt']),
+        );
+        
+        // Incrementar contador si no es nuestro propio mensaje
+        if (data['sender'].toString() != userId) {
+          chats[index].unreadCount += 1;
+        }
+        
+        // MOVER AL PRINCIPIO: Reordenamiento estilo WhatsApp
+        final chatToMove = chats.removeAt(index);
+        chats.insert(0, chatToMove);
+        
+        notifyListeners();
+      }
+    });
+
+    socket!.on('user_typing_global', (data) {
+      final String incomingChatId = data['chatId'];
+      final bool isTyping = data['isTyping'];
+      final index = chats.indexWhere((c) => c.id == incomingChatId);
+      
+      if (index != -1) {
+        chats[index].isTyping = isTyping;
+        notifyListeners();
+      }
+    });
+
+    socket!.on('messages_seen_update', (data) {
+      final String incomingChatId = data['chatId'];
+      
+      // Solo actualizamos las palomitas si es el chat que estamos viendo
+      if (incomingChatId == activeChatId) {
+        for (var msg in messages) {
+          msg.status = 'seen';
+        }
+        messages = List.from(messages);
+      }
+
+      final chatIndex = chats.indexWhere((c) => c.id == incomingChatId);
+      if (chatIndex != -1 && chats[chatIndex].lastMessage != null) {
+        chats[chatIndex].lastMessage = LastMessage(
+          id: chats[chatIndex].lastMessage!.id,
+          text: chats[chatIndex].lastMessage!.text,
+          sender: chats[chatIndex].lastMessage!.sender,
+          status: 'seen',
+          createdAt: chats[chatIndex].lastMessage!.createdAt,
+        );
+      }
       notifyListeners();
     });
 
@@ -71,10 +149,32 @@ class ChatService extends ChangeNotifier {
     });
   }
 
+  void setInitialChats(List<ChatModel> initialChats) {
+    chats = initialChats;
+    notifyListeners();
+  }
+
   //OIN ROOM: Live connection to a specific chat
   void joinRoom(String chatId) {
+    activeChatId = chatId;
     messages.clear(); // Clear old screen data
     socket?.emit('join_room', chatId);
+    
+    // Resetear contador al entrar al chat
+    final index = chats.indexWhere((c) => c.id == chatId);
+    if (index != -1) {
+      chats[index].unreadCount = 0;
+    }
+    
+    notifyListeners();
+  }
+
+  // NUEVA: Limpiar estado al salir del chat
+  void leaveChat() {
+    activeChatId = null;
+    messages.clear();
+    otherUserTyping = "";
+    otherUserDraft = "";
     notifyListeners();
   }
 
@@ -90,6 +190,10 @@ class ChatService extends ChangeNotifier {
 
         // Update the local list and notify the UI to refresh
         messages = history.map((m) => MessageModel.fromJson(m)).toList();
+        
+        // Después de cargar el historial, marcamos como visto si estamos en la sala
+        markAsSeen(chatId);
+        
         notifyListeners();
         print("✅ Successfully loaded ${messages.length} messages");
       }
@@ -116,7 +220,17 @@ class ChatService extends ChangeNotifier {
     socket?.emit('typing_update', {
       'room': chatId,
       'sender': userName,
+      'senderId': userId,
       'draft': text,
     });
+  }
+
+  void markAsSeen(String chatId) {
+    if (socket != null && userId != null && activeChatId == chatId) {
+      socket!.emit('mark_as_seen', {
+        'chatId': chatId,
+        'userId': userId,
+      });
+    }
   }
 }

@@ -36,19 +36,17 @@ export const getChatsByUserId = async (req, res) => {
   try {
     const userId = req.params.id;
 
-    //Instead of searching all chats we fetch the user's specific list
-    const user = await User.findById(userId).populate({
-      path: 'chats',
-      populate: [
-        { path: 'members', select: 'username' },
-        { path: 'lastMessage', populate: { path: 'sender', select: 'username' } }
-      ]
-    });
+    const chats = await Chat.find({ members: userId })
+      .populate('members', 'username')
+      .populate({
+        path: 'lastMessage',
+        populate: { path: 'sender', select: 'username' }
+      })
+      .sort({ updatedAt: -1 });
 
-    if (!user) return res.status(404).json({ error: "User not found" });
+    if (!chats) return res.status(404).json({ error: "No chats found" });
 
-    // Format the response for your Flutter ChatModel
-    const formattedChats = user.chats.map(chat => ({
+    const formattedChats = chats.map(chat => ({
       _id: chat._id,
       isGroup: chat.isGroup,
       name: chat.name,
@@ -105,13 +103,13 @@ export const getOrCreateDirectChat = async (req, res) => {
         isGroup: false,
         members: [currentUserId, recipientId],
       });
-
-      // Link new chat to both users
-      await User.updateMany(
-        { _id: { $in: [currentUserId, recipientId] } },
-        { $addToSet: { chats: chat._id } }
-      );
     }
+
+    // Link new chat to both users
+    await User.updateMany(
+      { _id: { $in: [currentUserId, recipientId] } },
+      { $addToSet: { chats: chat._id } }
+    );
 
     res.status(200).json(chat);
   } catch (error) {
