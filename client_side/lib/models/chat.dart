@@ -8,7 +8,9 @@ class ChatModel {
   LastMessage? lastMessage;
   final DateTime? updatedAt;
   bool isTyping;
-  int unreadCount; // Cambiado de bool hasUnread a int unreadCount
+  int unreadCount;
+  bool isFavorite;
+  bool isArchived;
 
   ChatModel({
     required this.id,
@@ -21,6 +23,8 @@ class ChatModel {
     this.updatedAt,
     this.isTyping = false,
     this.unreadCount = 0,
+    this.isFavorite = false,
+    this.isArchived = false,
   });
 
   factory ChatModel.fromJson(Map<String, dynamic> json,
@@ -69,6 +73,8 @@ class ChatModel {
           : null,
       isTyping: false,
       unreadCount: 0,
+      isFavorite: json['isFavorite'] ?? false,
+      isArchived: json['isArchived'] ?? false,
     );
   }
 }

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/chat_service.dart';
-import 'package:namer_app/theme/app_colors.dart';
+import '../theme/app_colors.dart';
+import '../helpers/chat_widgets.dart'; 
 
 class ChatScreen extends StatefulWidget {
   final String chatId;
-
   const ChatScreen({super.key, required this.chatId});
 
   @override
@@ -22,8 +22,6 @@ class _ChatScreenState extends State<ChatScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final service = context.read<ChatService>();
       service.joinRoom(widget.chatId);
-
-      // This MUST be called to fill the 'messages' list
       service.fetchMessageHistory(widget.chatId);
     });
   }
@@ -36,25 +34,37 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
-  void _scrollToBottom() {
-    if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        0.0,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
-    }
-  }
-
   void _sendMessageAction(ChatService chatService) {
     final text = _messageController.text.trim();
     if (text.isNotEmpty) {
       chatService.sendMessage(widget.chatId, text);
       _messageController.clear();
-      // Clear the "typing" status on the other end immediately
       chatService.sendTypingUpdate(widget.chatId, "");
-      _scrollToBottom();
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(0.0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      }
     }
+  }
+
+  void _showDeleteDialog(BuildContext context, String messageId) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppDarkBackground,
+        title: const Text("Delete message?", style: TextStyle(color: Colors.white)),
+        content: const Text("This message will be deleted for everyone.", style: TextStyle(color: Colors.white70)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel", style: TextStyle(color: Colors.grey))),
+          TextButton(
+            onPressed: () {
+              context.read<ChatService>().deleteMessage(messageId, widget.chatId);
+              Navigator.pop(context);
+            },
+            child: const Text("Delete", style: TextStyle(color: AppErrorColor)),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -70,20 +80,7 @@ class _ChatScreenState extends State<ChatScreen> {
         elevation: 0,
         backgroundColor: AppDarkBackground,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Chat',
-                style: TextStyle(color: Colors.white, fontSize: 18)),
-            Text(
-              isConnected ? 'Connected' : 'Connecting...',
-              style: TextStyle(
-                color: isConnected ? AppSuccessColor : AppErrorColor,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
+        title: _ChatAppBarTitle(isConnected: isConnected),
       ),
       body: Column(
         children: [
@@ -93,70 +90,60 @@ class _ChatScreenState extends State<ChatScreen> {
               reverse: true,
               itemCount: messages.length,
               itemBuilder: (context, index) {
-                final message = messages[index];
-                final bool isMe = message.senderId == myId;
+                final msg = messages[index];
+                final bool isMe = msg.senderId == myId;
 
                 return MessageBubble(
                   isMe: isMe,
-                  message: message.text,
-                  time: message.timestamp,
-                  status: message.status,
+                  message: msg.text,
+                  time: msg.timestamp,
+                  status: msg.status,
+                  onLongPress: isMe ? () => _showDeleteDialog(context, msg.id) : null,
                 );
               },
             ),
           ),
-
-          // REAL-TIME TYPING BUBBLE
           if (chatService.otherUserDraft.isNotEmpty)
-            _buildDraftBubble(
-                chatService.otherUserDraft, chatService.otherUserTyping),
-
-          _buildInputBar(context, chatService),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDraftBubble(String draft, String sender) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 20, bottom: 4),
-            child: Text(
-              '$sender is typing...',
-              style: const TextStyle(
-                  color: Colors.grey,
-                  fontSize: 10,
-                  fontStyle: FontStyle.italic),
-            ),
-          ),
-          Container(
-            margin: const EdgeInsets.only(left: 14, right: 80, bottom: 10),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.08),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
-                bottomRight: Radius.circular(16),
-                bottomLeft: Radius.zero,
-              ),
-              border: Border.all(color: Colors.white10),
-            ),
-            child: Text(
-              draft,
-              style: const TextStyle(color: Colors.white70, fontSize: 15),
-            ),
+            TypingIndicatorBubble(draft: chatService.otherUserDraft, sender: chatService.otherUserTyping),
+          _ChatInputBar(
+            controller: _messageController,
+            onChanged: (text) => chatService.sendTypingUpdate(widget.chatId, text),
+            onSend: () => _sendMessageAction(chatService),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildInputBar(BuildContext context, ChatService chatService) {
+class _ChatAppBarTitle extends StatelessWidget {
+  final bool isConnected;
+  const _ChatAppBarTitle({required this.isConnected});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Chat', style: TextStyle(color: Colors.white, fontSize: 18)),
+        Text(
+          isConnected ? 'Connected' : 'Connecting...',
+          style: TextStyle(color: isConnected ? AppSuccessColor : AppErrorColor, fontSize: 12),
+        ),
+      ],
+    );
+  }
+}
+
+class _ChatInputBar extends StatelessWidget {
+  final TextEditingController controller;
+  final Function(String) onChanged;
+  final VoidCallback onSend;
+
+  const _ChatInputBar({required this.controller, required this.onChanged, required this.onSend});
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 12.0),
       color: Colors.grey[900],
@@ -164,22 +151,17 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           Expanded(
             child: TextField(
-              controller: _messageController,
+              controller: controller,
               style: const TextStyle(color: Colors.white),
-              onChanged: (text) =>
-                  chatService.sendTypingUpdate(widget.chatId, text),
-              onSubmitted: (_) => _sendMessageAction(chatService),
+              onChanged: onChanged,
+              onSubmitted: (_) => onSend(),
               decoration: InputDecoration(
                 hintText: 'Type a message...',
                 hintStyle: TextStyle(color: Colors.grey[500]),
                 filled: true,
                 fillColor: Colors.grey[800],
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(25.0),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(25.0), borderSide: BorderSide.none),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               ),
             ),
           ),
@@ -188,85 +170,7 @@ class _ChatScreenState extends State<ChatScreen> {
             backgroundColor: AppPrimaryColor,
             child: IconButton(
               icon: const Icon(Icons.send, color: Colors.white, size: 20),
-              onPressed: () => _sendMessageAction(chatService),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class MessageBubble extends StatelessWidget {
-  final bool isMe;
-  final String message;
-  final String time;
-  final String status;
-
-  const MessageBubble({
-    super.key,
-    required this.isMe,
-    required this.message,
-    required this.time,
-    required this.status,
-  });
-
-  Widget _buildStatusIcon(String status) {
-    switch (status) {
-      case 'sent':
-        return const Icon(Icons.done, size: 14, color: Colors.grey);
-      case 'delivered':
-        return const Icon(Icons.done_all, size: 14, color: Colors.grey);
-      case 'seen':
-        return const Icon(Icons.done_all, size: 14, color: AppPrimaryColor);
-      default:
-        return const SizedBox.shrink();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: Column(
-        crossAxisAlignment:
-            isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-        children: [
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            padding: const EdgeInsets.all(12),
-            constraints: BoxConstraints(
-                maxWidth: MediaQuery.of(context).size.width * 0.75),
-            decoration: BoxDecoration(
-              color: isMe ? AppPrimaryColor : Colors.grey[800],
-              borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(16),
-                topRight: const Radius.circular(16),
-                bottomLeft: isMe ? const Radius.circular(16) : Radius.zero,
-                bottomRight: isMe ? Radius.zero : const Radius.circular(16),
-              ),
-            ),
-            child: Text(
-              message,
-              style: const TextStyle(
-                  color: Colors.white, fontSize: 15, height: 1.3),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.only(
-                left: isMe ? 0 : 20, right: isMe ? 20 : 0, bottom: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  time,
-                  style: const TextStyle(color: Colors.grey, fontSize: 10),
-                ),
-                if (isMe) ...[
-                  const SizedBox(width: 4),
-                  _buildStatusIcon(status),
-                ],
-              ],
+              onPressed: onSend,
             ),
           ),
         ],

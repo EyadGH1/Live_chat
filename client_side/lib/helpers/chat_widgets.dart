@@ -1,0 +1,122 @@
+import 'package:flutter/material.dart';
+import 'package:namer_app/theme/app_colors.dart';
+
+class MessageBubble extends StatelessWidget {
+  final bool isMe;
+  final String message;
+  final String time;
+  final String status;
+  final VoidCallback? onLongPress;
+
+  const MessageBubble({
+    super.key,
+    required this.isMe,
+    required this.message,
+    required this.time,
+    required this.status,
+    this.onLongPress,
+  });
+
+  Widget _buildStatusIcon(String status) {
+    switch (status) {
+      case 'sent':
+        return const Icon(Icons.done, size: 14, color: Colors.grey);
+      case 'delivered':
+        return const Icon(Icons.done_all, size: 14, color: Colors.grey);
+      case 'seen':
+        return const Icon(Icons.done_all, size: 14, color: AppPrimaryColor);
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+      child: GestureDetector(
+        onLongPress: onLongPress,
+        child: Column(
+          crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              padding: const EdgeInsets.all(12),
+              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+              decoration: BoxDecoration(
+                color: isMe ? AppPrimaryColor : Colors.grey[800],
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(16),
+                  topRight: const Radius.circular(16),
+                  bottomLeft: isMe ? const Radius.circular(16) : Radius.zero,
+                  bottomRight: isMe ? Radius.zero : const Radius.circular(16),
+                ),
+              ),
+              child: Text(
+                message,
+                style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.3),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.only(left: isMe ? 0 : 20, right: isMe ? 20 : 0, bottom: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(time, style: const TextStyle(color: Colors.grey, fontSize: 10)),
+                  if (isMe) ...[
+                    const SizedBox(width: 4),
+                    _buildStatusIcon(status),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class TypingIndicatorBubble extends StatelessWidget {
+  final String draft;
+  final String sender;
+
+  const TypingIndicatorBubble({super.key, required this.draft, required this.sender});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 20, bottom: 4),
+            child: Text(
+              '$sender is typing...',
+              style: const TextStyle(color: Colors.grey, fontSize: 10, fontStyle: FontStyle.italic),
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.only(left: 14, right: 80, bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.08),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(16),
+                topRight: Radius.circular(16),
+                bottomRight: Radius.circular(16),
+                bottomLeft: Radius.zero,
+              ),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: Text(
+              draft,
+              style: const TextStyle(color: Colors.white70, fontSize: 15),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

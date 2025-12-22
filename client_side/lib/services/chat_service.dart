@@ -7,17 +7,18 @@ import 'auth_service.dart';
 import '../models/chat.dart';
 
 class MessageModel {
+  final String id; 
   final String senderId;
   final String text;
   final String timestamp;
   String status;
 
   MessageModel(
-      {required this.senderId, required this.text, required this.timestamp, required this.status});
+      {required this.id, required this.senderId, required this.text, required this.timestamp, required this.status});
 
   factory MessageModel.fromJson(Map<String, dynamic> json) {
     return MessageModel(
-      // Priority 1: 'sender' (from your DB), Priority 2: 'senderId' (from socket)
+      id: (json['_id'] ?? '').toString(), 
       senderId: (json['sender'] ?? json['senderId'] ?? '').toString(),
       text: (json['text'] ?? '').toString(),
       status: (json['status'] ?? 'sent').toString(),
@@ -56,17 +57,16 @@ class ChatService extends ChangeNotifier {
         ApiConfig.baseUrl,
         IO.OptionBuilder()
             .setTransports(['websocket', 'polling'])
-            .setQuery({'userId': userId}) // Crucial para la sala personal
+            .setQuery({'userId': userId}) 
             .enableAutoConnect()
             .build());
 
     socket!.onConnect((_) => print('✅ Connected to Socket Server'));
 
-    // Listen for live messages
+
     socket!.on('receive_message', (data) {
       final newMessage = MessageModel.fromJson(data);
       
-      // Solo manejamos el mensaje si es del chat que tenemos abierto
       if (data['chatId'] == activeChatId) {
         messages.insert(0, newMessage);
         
@@ -74,7 +74,7 @@ class ChatService extends ChangeNotifier {
           markAsSeen(data['chatId']);
         }
         
-        messages = List.from(messages); // Forzar refresco visual
+        messages = List.from(messages); 
         notifyListeners();
       }
     });
@@ -84,7 +84,7 @@ class ChatService extends ChangeNotifier {
       final index = chats.indexWhere((c) => c.id == incomingChatId);
       
       if (index != -1) {
-        // Actualizar último mensaje
+
         chats[index].lastMessage = LastMessage(
           id: data['_id'],
           text: data['text'],
@@ -93,12 +93,10 @@ class ChatService extends ChangeNotifier {
           createdAt: DateTime.parse(data['createdAt']),
         );
         
-        // Incrementar contador si no es nuestro propio mensaje
         if (data['sender'].toString() != userId) {
           chats[index].unreadCount += 1;
         }
         
-        // MOVER AL PRINCIPIO: Reordenamiento estilo WhatsApp
         final chatToMove = chats.removeAt(index);
         chats.insert(0, chatToMove);
         
@@ -120,7 +118,6 @@ class ChatService extends ChangeNotifier {
     socket!.on('messages_seen_update', (data) {
       final String incomingChatId = data['chatId'];
       
-      // Solo actualizamos las palomitas si es el chat que estamos viendo
       if (incomingChatId == activeChatId) {
         for (var msg in messages) {
           msg.status = 'seen';
@@ -138,6 +135,13 @@ class ChatService extends ChangeNotifier {
           createdAt: chats[chatIndex].lastMessage!.createdAt,
         );
       }
+      notifyListeners();
+    });
+
+    socket!.on('message_deleted', (data) {
+      final String deletedId = data['messageId'];
+      messages.removeWhere((m) => m.id == deletedId);
+      messages = List.from(messages);
       notifyListeners();
     });
 
@@ -160,7 +164,6 @@ class ChatService extends ChangeNotifier {
     messages.clear(); // Clear old screen data
     socket?.emit('join_room', chatId);
     
-    // Resetear contador al entrar al chat
     final index = chats.indexWhere((c) => c.id == chatId);
     if (index != -1) {
       chats[index].unreadCount = 0;
@@ -169,7 +172,6 @@ class ChatService extends ChangeNotifier {
     notifyListeners();
   }
 
-  // NUEVA: Limpiar estado al salir del chat
   void leaveChat() {
     activeChatId = null;
     messages.clear();
@@ -188,10 +190,8 @@ class ChatService extends ChangeNotifier {
       if (response.statusCode == 200) {
         final List<dynamic> history = jsonDecode(response.body);
 
-        // Update the local list and notify the UI to refresh
         messages = history.map((m) => MessageModel.fromJson(m)).toList();
         
-        // Después de cargar el historial, marcamos como visto si estamos en la sala
         markAsSeen(chatId);
         
         notifyListeners();
@@ -199,6 +199,65 @@ class ChatService extends ChangeNotifier {
       }
     } catch (e) {
       print("❌ Error fetching history: $e");
+    }
+  }
+
+  Future<void> updateChatStatus(String chatId, Map<String, dynamic> data) async {
+    try {
+      final response = await http.patch(
+        Uri.parse('${ApiConfig.baseUrl}/chats/$chatId/status'),
+        body: jsonEncode(data),
+        headers: {'Content-Type': 'application/json'},
+      );
+
+      if (response.statusCode == 200) {
+        final index = chats.indexWhere((c) => c.id == chatId);
+        if (index != -1) {
+          if (data.containsKey('isFavorite')) chats[index].isFavorite = data['isFavorite'];
+          if (data.containsKey('isArchived')) chats[index].isArchived = data['isArchived'];
+          
+          chats.sort((a, b) {
+            if (a.isFavorite && !b.isFavorite) return -1;
+            if (!a.isFavorite && b.isFavorite) return 1;
+            
+            DateTime dateA = a.lastMessage?.createdAt ?? DateTime(2000);
+            DateTime dateB = b.lastMessage?.createdAt ?? DateTime(2000);
+            return dateB.compareTo(dateA);
+          });
+          notifyListeners();
+        }
+      }
+    } catch (e) {
+      print("Error updating chat status: $e");
+    }
+  }
+
+  Future<void> deleteChat(String chatId) async {
+    try {
+      final response = await http.delete(Uri.parse('${ApiConfig.baseUrl}/chats/$chatId'));
+      if (response.statusCode == 200) {
+        chats.removeWhere((c) => c.id == chatId);
+        notifyListeners();
+      }
+    } catch (e) {
+      print("Error deleting chat: $e");
+    }
+  }
+
+  Future<void> deleteMessage(String messageId, String chatId) async {
+    try {
+      final response = await http.delete(
+        Uri.parse('${ApiConfig.baseUrl}/messages/$messageId'),
+      );
+
+      if (response.statusCode == 200) {
+        socket?.emit('delete_message', {
+          'chatId': chatId,
+          'messageId': messageId,
+        });
+      }
+    } catch (e) {
+      print("❌ Error deleting message: $e");
     }
   }
 
