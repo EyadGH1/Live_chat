@@ -43,7 +43,7 @@ class LoginScreenState extends State<LoginScreen> {
         url,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
-          'username': identifier,
+          'identifier': identifier,
           'password': password,
         }),
       );
@@ -106,7 +106,7 @@ class LoginScreenState extends State<LoginScreen> {
 
             // Username/Email/Phone Input Field
             InputField(
-              hintText: 'Username',
+              hintText: 'Username or Email', // Actualizado para informar al usuario
               icon: Icons.person_outline,
               controller: _identifierController,
             ),

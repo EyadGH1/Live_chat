@@ -24,8 +24,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final AuthService _authService = AuthService();
   final _debouncer = Debouncer(milliseconds: 500);
 
-  List<ChatModel> _chats = []; // Local active chats
-  List<ChatModel> _foundChats = []; // Results currently displayed
+  List<ChatModel> _filteredChats = []; // Results currently displayed
+  dynamic _matchedUser;
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -50,11 +50,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final chats = await _homepageService.getUserChats();
-      setState(() {
-        _chats = chats;
-        _foundChats = chats;
-        _isLoading = false;
-      });
+      if (mounted) {
+        context.read<ChatService>().setInitialChats(chats);
+        setState(() {
+          _filteredChats = chats;
+          _isLoading = false;
+        });
+      }
     } catch (e) {
       setState(() {
         _errorMessage = e.toString();
@@ -64,28 +66,29 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Handles searching across the global database
-  void runFilter(String enteredKeyword) async {
-    if (enteredKeyword.isEmpty) {
-      setState(() => _foundChats = _chats);
-      return;
-    }
+  void runFilter(String enteredKeyword) {
+    final allChats = context.read<ChatService>().chats;
+    setState(() {
+      if (enteredKeyword.isEmpty) {
+        _filteredChats = allChats;
+      } else {
+        _filteredChats = allChats.where((chat) {
+          return chat.name.toLowerCase().contains(enteredKeyword.toLowerCase());
+        }).toList();
+      }
+    });
 
-    try {
-      final userData = await _authService.getUserData();
-      final currentUserId = userData['id'];
+    _debouncer.run(() async {
+      if (enteredKeyword.isEmpty) {
+        setState(() => _matchedUser = null);
+        return;
+      }
 
-      if (currentUserId == null) return;
-
-      // Fetch global results (Users and Groups)
-      final List<dynamic> results =
-          await _homepageService.searchGlobal(enteredKeyword, currentUserId);
-
+      final result = await _homepageService.searchUserExact(enteredKeyword);
       setState(() {
-        _foundChats = results.map((json) => ChatModel.fromJson(json)).toList();
+        _matchedUser = result;
       });
-    } catch (e) {
-      debugPrint("Search error: $e");
-    }
+    });
   }
 
   @override
@@ -96,6 +99,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final chatServiceChats = context.watch<ChatService>().chats;
+    final displayChats = _searchController.text.isEmpty ? chatServiceChats : _filteredChats;
+
     return Scaffold(
       backgroundColor: AppDarkBackground,
       body: SafeArea(
@@ -126,9 +132,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   controller: _searchController,
                   onChanged: (value) {
                     runFilter(value);
-                    _debouncer.run(() {
-                      runFilter(value);
-                    });
                   }),
 
               const SizedBox(height: 30),
@@ -187,58 +190,163 @@ class _HomeScreenState extends State<HomeScreen> {
                               ],
                             ),
                           )
-                        : _foundChats.isEmpty
-                            ? const Center(
-                                child: Text(
-                                  'No results found',
-                                  style: TextStyle(color: Colors.grey),
-                                ),
-                              )
-                            : RefreshIndicator(
+                        : RefreshIndicator(
                                 onRefresh: _loadChats,
                                 color: AppPrimaryColor,
-                                child: ListView.separated(
-                                  itemCount: _foundChats.length,
-                                  separatorBuilder: (context, index) =>
-                                      const SizedBox(height: 12),
-                                  itemBuilder: (context, index) {
-                                    final chat = _foundChats[index];
-                                    return _ChatTile(
-                                      chat: chat,
-                                      onTap: () async {
-                                        try {
-                                          if (chat.type == 'user') {
-                                            // 1. New DM Handshake
-                                            final chatId =
-                                                await _homepageService
-                                                    .getOrCreateChat(chat.id);
-                                            router.go('/home/chat/$chatId');
-                                          } else if (chat.type == 'group' &&
-                                              chat.joinCode != null) {
-                                            // 2. Joining New Group
-                                            await _homepageService
-                                                .joinGroup(chat.joinCode!);
-                                            router.go('/home/chat/${chat.id}');
-                                          } else {
-                                            // 3. Existing Chat
-                                            router.go('/home/chat/${chat.id}');
-                                          }
-                                        } catch (e) {
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                                content:
-                                                    Text('Action failed: $e')),
-                                          );
-                                        }
-                                      },
-                                    );
-                                  },
+                                child: CustomScrollView(
+                                  slivers: [
+                                    if (displayChats.isNotEmpty)
+                                      SliverList(
+                                        delegate: SliverChildBuilderDelegate(
+                                          (context, index) {
+                                            final chat = displayChats[index];
+                                            return Padding(
+                                              padding: const EdgeInsets.only(bottom: 12.0),
+                                              child: _ChatTile(
+                                                chat: chat,
+                                                onTap: () async {
+                                                  await router.push('/home/chat/${chat.id}');
+                                                  _loadChats();
+                                                },
+                                              ),
+                                            );
+                                          },
+                                          childCount: displayChats.length,
+                                        ),
+                                      ),
+                                    if (_matchedUser != null) ...[
+                                      const SliverToBoxAdapter(child: SizedBox(height: 30)),
+                                      const SliverToBoxAdapter(
+                                        child: _SectionHeader(title: 'Users'),
+                                      ),
+                                      const SliverToBoxAdapter(child: SizedBox(height: 20)),
+                                      SliverToBoxAdapter(
+                                        child: _UserSearchTile(
+                                          username: _matchedUser['username'],
+                                          onTap: () async {
+                                            try {
+                                              final chatId = await _homepageService.getOrCreateChat(_matchedUser['_id']);
+                                              await router.push('/home/chat/$chatId');
+                                              _loadChats();
+                                            } catch (e) {
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text('Action failed: $e')),
+                                              );
+                                            }
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                    if (displayChats.isEmpty && _matchedUser == null)
+                                      const SliverFillRemaining(
+                                        hasScrollBody: false,
+                                        child: Center(
+                                          child: Text(
+                                            'No results found',
+                                            style: TextStyle(color: Colors.grey),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  const _SectionHeader({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Container(
+            height: 3,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppPrimaryColor,
+                  AppPrimaryColor.withOpacity(0.0),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _UserSearchTile extends StatelessWidget {
+  final String username;
+  final VoidCallback onTap;
+
+  const _UserSearchTile({required this.username, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 28,
+              backgroundColor: Colors.blueGrey,
+              child: Text(
+                username[0].toUpperCase(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    username,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Tap to start chatting',
+                    style: TextStyle(color: Colors.grey[400], fontSize: 14),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -256,84 +364,106 @@ class _ChatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.05),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            // Avatar with Type-based color
-            CircleAvatar(
-              radius: 28,
-              backgroundColor:
-                  chat.type == 'user' ? Colors.blueGrey : AppPrimaryColor,
-              child: Text(
-                chat.name.isNotEmpty ? chat.name[0].toUpperCase() : '?',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
+  final lastMessageTime = chat.lastMessage != null
+      ? "${chat.lastMessage!.createdAt.hour.toString().padLeft(2, '0')}:${chat.lastMessage!.createdAt.minute.toString().padLeft(2, '0')}"
+      : "";
+
+  return InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(12),
+    child: Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 28,
+            backgroundColor:
+                chat.type == 'user' ? Colors.blueGrey : AppPrimaryColor,
+            child: Text(
+              chat.name.isNotEmpty ? chat.name[0].toUpperCase() : '?',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(width: 12),
-            // Chat info
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        chat.name,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      chat.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      lastMessageTime,
+                      style: TextStyle(
+                        color: chat.unreadCount > 0 ? AppPrimaryColor : Colors.grey,
+                        fontSize: 12,
+                        fontWeight: chat.unreadCount > 0 ? FontWeight.bold : FontWeight.normal,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        chat.isTyping 
+                            ? 'is writing...'
+                            : (chat.lastMessage?.text ??
+                                (chat.type == 'user'
+                                    ? 'Tap to start chatting'
+                                    : 'No messages yet')),
+                        style: TextStyle(
+                          color: chat.isTyping ? AppPrimaryColor : Colors.grey[400],
+                          fontSize: 14,
+                          fontStyle: chat.isTyping ? FontStyle.italic : FontStyle.normal,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (chat.unreadCount > 0)
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        margin: const EdgeInsets.only(left: 8),
+                        decoration: const BoxDecoration(
+                          color: AppPrimaryColor,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          '${chat.unreadCount}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                      if (chat.type != 'chat') ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.white10,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            chat.type.toUpperCase(),
-                            style: const TextStyle(
-                                color: Colors.grey, fontSize: 10),
-                          ),
-                        ),
-                      ]
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    chat.lastMessage?.text ??
-                        (chat.type == 'user'
-                            ? 'Tap to start chatting'
-                            : 'No messages yet'),
-                    style: TextStyle(
-                      color: Colors.grey[400],
-                      fontSize: 14,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
+    ),
+  );
   }
 }
