@@ -1,67 +1,71 @@
 import { Message } from "./models/Message.js";
+import { Chat } from "./models/Chat.js";
 
 export const initializeSocket = (io) => {
     io.on('connection', (socket) => {
-    console.log(`User connected: ${socket.id}`);
-    
-    socket.on('join_room', (roomName) => {
-        // Leave any previous rooms before joining a new one
-        for (const room of socket.rooms) {
-            if (room !== socket.id) {
-                socket.leave(room);
-                console.log(`User ${socket.id} left room ${room}`);
+        console.log(`User connected: ${socket.id}`);
+
+        socket.on('join_room', (roomName) => {
+            for (const room of socket.rooms) {
+                if (room !== socket.id) {
+                    socket.leave(room);
+                    console.log(`User ${socket.id} left room ${room}`);
+                }
             }
-        }
-        
-        // Join the specified room
-        socket.join(roomName);
-        console.log(`User ${socket.id} joined room: ${roomName}`);
-        
-        // Optional: Notify the user they have joined
-        socket.emit('room_joined', roomName);
-    });
-    
-    socket.on('send_message', async (data) => {
-        const { room, sender, text } = data;
-        
-        // Validate that the user is actually in the room they claim to send to
-        if (socket.rooms.has(room)) {
-        console.log(`[${room}] ${sender}: ${text}`);
-    
-        //save to database
-        await Message.create({
-            chat: room,
-            sender: sender,
-            text: text
+
+            socket.join(roomName);
+            console.log(`User ${socket.id} joined room: ${roomName}`);
+            socket.emit('room_joined', roomName);
         });
-    
-        // Emit the message to all clients *in that room*, including the sender
-        io.to(room).emit('receive_message', {
-            chat: room,
-            sender: sender,
+
+       socket.on('send_message', async (data) => {
+    try {
+        const { chatId, senderId, text } = data;
+
+        // 1. Create and Save the Message
+        const newMessage = new Message({
+            chat: chatId,    // Links to Chat Schema
+            sender: senderId, // Links to User Schema
             text: text,
-            timestamp: new Date().toLocaleTimeString()
+            createdAt: new Date()
         });
-        } else {
-        console.warn(`User ${socket.id} tried to send a message to room ${room} without joining it.`);
-        socket.emit('error_message', 'You must join the room before sending a message.');
+
+        const savedMessage = await newMessage.save();
+        console.log("✅ Message saved to DB:", savedMessage._id);
+
+        // 2. Update the Chat document with the lastMessage ID
+        const updatedChat = await Chat.findByIdAndUpdate(
+            chatId, 
+            { lastMessage: savedMessage._id },
+            { new: true } // Returns the updated document
+        );
+
+        if (updatedChat) {
+            console.log("✅ Chat updated with lastMessage");
         }
-    });
-    
-    socket.on('typing_update', (data) => {
-        const { room, sender, draft } = data;
-        console.log(`[${room}] ${sender} is typing: ${draft}`);    
-        if (socket.rooms.has(room)) {
-    
-        socket.to(room).emit('current_draft', {
-            sender: sender,
-            draft: draft,
+
+        // 3. Broadcast to the room
+        io.to(chatId).emit('receive_message', {
+            _id: savedMessage._id,
+            sender: savedMessage.sender,
+            text: savedMessage.text,
+            createdAt: savedMessage.createdAt
         });
-        }
+
+    } catch (err) {
+        console.error("❌ Error in send_message:", err.message);
+    }
+});
+
+        socket.on('typing_update', (data) => {
+    const { room, sender, draft } = data;
+    socket.to(room).emit('current_draft', {
+        sender: sender,
+        draft: draft,
     });
-    
-    socket.on('disconnect', () => {
-        console.log(`User disconnected: ${socket.id}`);
+});
+        socket.on('disconnect', () => {
+            console.log(`User disconnected: ${socket.id}`);
+        });
     });
-    });
-}
+};

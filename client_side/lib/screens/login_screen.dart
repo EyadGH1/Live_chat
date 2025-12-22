@@ -6,7 +6,6 @@ import 'package:namer_app/api_config.dart';
 import 'package:namer_app/services/auth_service.dart';
 import 'package:namer_app/theme/app_colors.dart';
 import 'signup_screen.dart';
-import 'package:flutter/foundation.dart'; // Required for kIsWeb and defaultTargetPlatform
 import 'package:namer_app/helpers/logo.dart';
 import 'package:namer_app/helpers/InputField.dart';
 import 'package:namer_app/helpers/action_button.dart';
@@ -55,10 +54,9 @@ class LoginScreenState extends State<LoginScreen> {
         print("Login Success: $data");
 
         await AuthService().saveUserData(
-          id: data['user']['id'], 
-          username: data['user']['username'], 
-          email: data['user']['email']
-          );
+            id: data['user']['id'],
+            username: data['user']['username'],
+            email: data['user']['email']);
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -150,7 +148,7 @@ class LoginScreenState extends State<LoginScreen> {
               onPressed: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (context) => SignupPage()),
+                  MaterialPageRoute(builder: (context) => const SignupPage()),
                 );
               },
             ),

@@ -6,40 +6,56 @@ import chatRoutes from './routes/chatRoutes.js';
 import { initializeSocket } from './socket.js';
 import userRoutes from './routes/userRoutes.js';
 import dotenv from 'dotenv';
-import cors from 'cors';      //Import cors
-import morgan from 'morgan';  //Import morgan for logging
-
+import cors from 'cors';      
+import morgan from 'morgan';  
+import messageRoutes from './routes/messageRoutes.js';
 dotenv.config();
 
 const app = express();
 const server = http.createServer(app);
 
-// Update Socket.io to allow connections from anywhere (good for dev)
 const io = new Server(server, {
   cors: {
-    origin: "*",
-    methods: ["GET", "POST"]
-  }
+    // Dynamic origin handler to support Chrome, Emulators, and Physical Devices
+    origin: (origin, callback) => {
+      // Allow requests with no origin (like mobile apps/curl) or any origin (Chrome)
+      if (!origin || origin) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by CORS'));
+      }
+    },
+    methods: ["GET", "POST"],
+    credentials: true
+  },
+  // Keeps connection stable across Flutter platforms
+  transports: ['websocket', 'polling'] 
 });
 
 console.log("Loaded URI:", process.env.MONGO_URI);
 
 connectDB();
 
-//MIDDLEWARE
-app.use(cors());              // Allow cross-origin requests
-app.use(morgan('dev'));       //  Logs requests to the console
+// MIDDLEWARE
+app.use(cors({
+  origin: true, // Dynamically allow any origin
+  credentials: true,
+}));
+app.use(morgan('dev')); 
 app.use(express.json());
 
+// Pass the io
 initializeSocket(io);
 
-//ROUTES
+// ROUTES
 app.use('/chats', chatRoutes);
 app.use('/users', userRoutes);
-
+app.use('/messages', messageRoutes);
 const PORT = 3000;
 
-// Listen on '0.0.0.0' to allow access from physical devices on your network
+// mmake the server visable on all local networks
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server listening on port ${PORT}`);
+  console.log(`🚀 Server listening on port ${PORT}`);
+  console.log(`Access locally: http://localhost:${PORT}`);
+  console.log(`Access on network: http://YOUR_PC_IP:${PORT}`);
 });

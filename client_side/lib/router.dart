@@ -9,12 +9,13 @@ import 'package:namer_app/screens/settings_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorChatsKey = GlobalKey<NavigatorState>(debugLabel: 'home');
-final _shellNavigatorSettingsKey = GlobalKey<NavigatorState>(debugLabel: 'settings');
+final _shellNavigatorSettingsKey =
+    GlobalKey<NavigatorState>(debugLabel: 'settings');
 
-final router = GoRouter (
+final router = GoRouter(
   initialLocation: '/home',
   navigatorKey: _rootNavigatorKey,
-    redirect: (context, state) async {
+  redirect: (context, state) async {
     final authService = AuthService();
     final isLoggedIn = await authService.isLoggedIn();
     final isOnLoginPage = state.matchedLocation == '/login';
@@ -48,11 +49,17 @@ final router = GoRouter (
               path: '/home',
               builder: (context, state) => const HomeScreen(),
               routes: [
-                GoRoute(path: '/chat',
-                parentNavigatorKey: _rootNavigatorKey,
-                builder: (context, state) => const ChatScreen()
-                )
-              ]
+                // CHANGED: Added :chatId parameter to the path
+                GoRoute(
+                  path: 'chat/:chatId',
+                  parentNavigatorKey: _rootNavigatorKey,
+                  builder: (context, state) {
+                    // Extract the chatId from the URL parameters
+                    final chatId = state.pathParameters['chatId']!;
+                    return ChatScreen(chatId: chatId);
+                  },
+                ),
+              ],
             ),
           ],
         ),
@@ -61,7 +68,7 @@ final router = GoRouter (
           routes: [
             GoRoute(
               path: '/settings',
-              builder: (context, state) => const SettingsScreen()
+              builder: (context, state) => const SettingsScreen(),
             ),
           ],
         ),

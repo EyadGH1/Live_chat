@@ -1,161 +1,122 @@
-import 'dart:async'; // Required for Timer
-import 'package:flutter/foundation.dart';
+import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
-import 'dart:io' show Platform;
+import 'package:http/http.dart' as http;
+import '../api_config.dart';
+import 'auth_service.dart';
 
-class Debouncer {
-  final int milliseconds;
-  Timer? _timer;
-
-  Debouncer({required this.milliseconds});
-
-  void run(VoidCallback action) {
-    _timer?.cancel();
-    _timer = Timer(Duration(milliseconds: milliseconds), action);
-  }
-
-  void dispose() {
-    _timer?.cancel();
-  }
-}
-
-class Message {
-  final String chat;
-  final String sender;
+class MessageModel {
+  final String senderId;
   final String text;
   final String timestamp;
 
-  Message(
-      {required this.chat,
-      required this.sender,
-      required this.text,
-      required this.timestamp});
+  MessageModel(
+      {required this.senderId, required this.text, required this.timestamp});
+
+  factory MessageModel.fromJson(Map<String, dynamic> json) {
+    return MessageModel(
+      // Priority 1: 'sender' (from your DB), Priority 2: 'senderId' (from socket)
+      senderId: (json['sender'] ?? json['senderId'] ?? '').toString(),
+      text: (json['text'] ?? '').toString(),
+      timestamp: json['createdAt'] != null
+          ? DateTime.parse(json['createdAt'])
+              .toLocal()
+              .toString()
+              .substring(11, 16)
+          : (json['timestamp'] ?? ''),
+    );
+  }
 }
 
-// chat logic and state management
 class ChatService extends ChangeNotifier {
-  static String get serverUrl {
-    if (kIsWeb) {
-      return 'http://localhost:3000';
-    } else if (Platform.isAndroid || Platform.isIOS) {
-      return 'http://10.0.2.2:3000';
-    } else if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
-      return 'http://172.16.2.121:3000'; //your machine IP
-    } else {
-      return 'http://localhost:3000';
-    }
-  }
-
-  final url = serverUrl;
-
   IO.Socket? socket;
-  String? currentRoom;
-  List<Message> messages = [];
+  final AuthService _authService = AuthService();
 
-  // Generate a random username for this session
-  String userName = '693ac8942e27d7506ac91093';
+  List<MessageModel> messages = [];
+  String? userId;
+  String? userName;
 
-  String otherUserDraft = '';
-  String otherUserTyping = ''; // The name of the person typing
-  final Debouncer _typingDebouncer = Debouncer(milliseconds: 100);
+  String otherUserTyping = "";
+  String otherUserDraft = "";
 
-  // connect to server
-  void connect() {
+  // INITIALIZE: Get user data and connect socket
+  Future<void> init() async {
+    final userData = await _authService.getUserData();
+    userId = userData['id'];
+    userName = userData['username'];
+
+    if (userId == null) return;
+
     socket = IO.io(
-      serverUrl,
-      IO.OptionBuilder().setTransports(['websocket']) // Required for Flutter
-          .build(),
-    );
+        ApiConfig.baseUrl,
+        IO.OptionBuilder()
+            .setTransports(['websocket', 'polling'])
+            .setQuery({'userId': userId})
+            .enableAutoConnect()
+            .build());
 
-    socket?.onConnect((_) {
-      print('✅ Connected to Server');
+    socket!.onConnect((_) => print('✅ Connected to Socket Server'));
+
+    // Listen for live messages
+    socket!.on('receive_message', (data) {
+      messages.insert(0, MessageModel.fromJson(data));
       notifyListeners();
     });
 
-    socket?.onDisconnect((_) {
-      print('❌ Disconnected');
+    // Listen for typing updates
+    socket!.on('current_draft', (data) {
+      otherUserTyping = data['sender'] ?? "";
+      otherUserDraft = data['draft'] ?? "";
       notifyListeners();
     });
+  }
 
-    socket?.on('receive_message', (data) {
-      messages.add(
-        Message(
-            chat: data['chat'],
-            sender: data['sender'],
-            text: data['text'],
-            timestamp: data['timestamp']),
-      );
-      // If we receive a message, clear the typing indicator immediately
-      otherUserDraft = '';
-      otherUserTyping = '';
-      notifyListeners();
-    });
+  //OIN ROOM: Live connection to a specific chat
+  void joinRoom(String chatId) {
+    messages.clear(); // Clear old screen data
+    socket?.emit('join_room', chatId);
+    notifyListeners();
+  }
 
-    socket?.on('current_draft', (data) {
-      otherUserDraft = data['draft'] ?? '';
-      otherUserTyping = data['sender'] ?? '';
-      notifyListeners();
+  //FETCH HISTORY: Load saved messages from MongoDB
+  Future<void> fetchMessageHistory(String chatId) async {
+    try {
+      // Matches the app.use('/api/messages', ...) defined in Node.js
+      final response =
+          await http.get(Uri.parse('${ApiConfig.baseUrl}/messages/$chatId'));
 
-      // Auto-clear after inactivity if draft is empty
-      if (otherUserDraft.isEmpty) {
-        Future.delayed(const Duration(milliseconds: 500), () {
-          if (otherUserDraft.isEmpty) {
-            otherUserTyping = '';
-            notifyListeners();
-          }
-        });
+      if (response.statusCode == 200) {
+        final List<dynamic> history = jsonDecode(response.body);
+
+        // Update the local list and notify the UI to refresh
+        messages = history.map((m) => MessageModel.fromJson(m)).toList();
+        notifyListeners();
+        print("✅ Successfully loaded ${messages.length} messages");
       }
+    } catch (e) {
+      print("❌ Error fetching history: $e");
+    }
+  }
+
+  // Emit to socket (Backend handles the DB save)
+  void sendMessage(String chatId, String text) {
+    if (socket == null || userId == null) return;
+
+    final messageData = {
+      'chatId': chatId,
+      'senderId': userId,
+      'text': text,
+    };
+
+    socket!.emit('send_message', messageData);
+  }
+
+  //  Tell others you are typing
+  void sendTypingUpdate(String chatId, String text) {
+    socket?.emit('typing_update', {
+      'room': chatId,
+      'sender': userName,
+      'draft': text,
     });
-
-    socket?.on('room_joined', (roomName) {
-      currentRoom = roomName;
-      messages.clear();
-      messages.add(
-        Message(
-          chat: roomName,
-          sender: 'System',
-          text: 'Joined $roomName',
-          timestamp: 'Now',
-        ),
-      );
-      notifyListeners();
-    });
-  }
-
-  void joinRoom(String room) {
-    if (socket?.connected == true) {
-      socket?.emit('join_room', room);
-    }
-  }
-
-  void sendMessage(String text) {
-    if (currentRoom != null && socket?.connected == true) {
-      socket?.emit('send_message', {
-        'room': currentRoom,
-        'sender': userName,
-        'text': text,
-      });
-      // Clear the "typing" status for others immediately after sending
-      sendTypingUpdate('');
-    }
-  }
-
-  void sendTypingUpdate(String text) {
-    if (currentRoom != null && socket?.connected == true) {
-      _typingDebouncer.run(() {
-        socket?.emit('typing_update', {
-          'room': currentRoom,
-          'sender': userName,
-          'draft': text,
-        });
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _typingDebouncer.dispose();
-    socket?.dispose();
-    super.dispose();
   }
 }
