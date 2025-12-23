@@ -7,12 +7,10 @@ export const createChat = async (req, res) => {
   try {
     const { members, isGroup, name, joinCode } = req.body;
 
-    // Validation Logic
     if (!members || members.length < 2) return res.status(400).json({ error: 'At least 2 members required.' });
 
     let finalJoinCode = isGroup && !joinCode ? crypto.randomBytes(3).toString('hex') : joinCode;
 
-    //Create the Chat
     const chat = await Chat.create({
       members,
       isGroup: isGroup || false,
@@ -20,10 +18,9 @@ export const createChat = async (req, res) => {
       joinCode: isGroup ? finalJoinCode : null
     });
 
-    // Update the 'chats' array for ALL members
     await User.updateMany(
       { _id: { $in: members } },
-      { $addToSet: { chats: chat._id } } // $addToSet avoids duplicates
+      { $addToSet: { chats: chat._id } }
     );
 
     return res.status(201).json(chat);
@@ -35,20 +32,26 @@ export const createChat = async (req, res) => {
 export const getChatsByUserId = async (req, res) => {
   try {
     const userId = req.params.id;
+    const isArchivedQuery = req.query.archived === "true";
 
-    const chats = await Chat.find({ members: userId })
+    const chats = await Chat.find({ 
+      members: userId,
+      isArchived: isArchivedQuery ? true : { $ne: true } 
+    })
       .populate('members', 'username')
       .populate({
         path: 'lastMessage',
         populate: { path: 'sender', select: 'username' }
       })
-      .sort({ updatedAt: -1 });
+      .sort({ isFavorite: -1, updatedAt: -1 });
 
     if (!chats) return res.status(404).json({ error: "No chats found" });
 
     const formattedChats = chats.map(chat => ({
       _id: chat._id,
       isGroup: chat.isGroup,
+      isFavorite: chat.isFavorite || false,
+      isArchived: chat.isArchived || false,
       name: chat.name,
       joinCode: chat.joinCode,
       members: chat.members,
@@ -67,6 +70,35 @@ export const getChatsByUserId = async (req, res) => {
   }
 };
 
+export const updateChatStatus = async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const update = req.body;
+    const updatedChat = await Chat.findByIdAndUpdate(chatId, update, { new: true });
+    res.status(200).json(updatedChat);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+export const deleteChat = async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const chat = await Chat.findById(chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+
+    await User.updateMany(
+      { _id: { $in: chat.members } },
+      { $pull: { chats: chatId } }
+    );
+
+    await Chat.findByIdAndDelete(chatId);
+    res.status(200).json({ message: "Chat deleted" });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to delete chat" });
+  }
+};
+
 export const joinGroup = async (req, res) => {
   try {
     const { userId, joinCode } = req.body;
@@ -76,11 +108,9 @@ export const joinGroup = async (req, res) => {
 
     if (group.members.includes(userId)) return res.status(400).json({ error: "Already in group" });
 
-    // Update Group Members
     group.members.push(userId);
     await group.save();
 
-    //  Update User's personal chat list
     await User.findByIdAndUpdate(userId, { $addToSet: { chats: group._id } });
 
     res.status(200).json({ message: `Joined ${group.name}` });
@@ -105,7 +135,6 @@ export const getOrCreateDirectChat = async (req, res) => {
       });
     }
 
-    // Link new chat to both users
     await User.updateMany(
       { _id: { $in: [currentUserId, recipientId] } },
       { $addToSet: { chats: chat._id } }
@@ -123,11 +152,9 @@ export const searchEverything = async (req, res) => {
 
     if (!query) return res.json([]);
 
-    //Get the current user's active chat list to find exclusions
     const currentUser = await User.findById(currentUserId).populate('chats');
     if (!currentUser) return res.status(404).json({ error: "User not found" });
 
-    // Extract IDs of people I'm already talking to
     const existingContactIds = [];
     const existingGroupIds = [];
 
@@ -135,28 +162,22 @@ export const searchEverything = async (req, res) => {
       if (chat.isGroup) {
         existingGroupIds.push(chat._id.toString());
       } else {
-        // For private chats, find the "other" person's ID
         const otherMember = chat.members.find(m => m.toString() !== currentUserId);
         if (otherMember) existingContactIds.push(otherMember.toString());
       }
     });
 
-    // 2. Search for NEW Users
-    //Yourself AND people you already have a chat with
     const users = await User.find({
       username: { $regex: query, $options: 'i' },
       _id: { $nin: [currentUserId, ...existingContactIds] } 
     }).select('username _id').limit(10);
 
-    // Search for NEW Groups
-    // Exclude Groups you are already a member of
     const groups = await Chat.find({
       isGroup: true,
       name: { $regex: query, $options: 'i' },
       _id: { $nin: existingGroupIds }
     }).limit(10);
 
-    //Unified Response
     const results = [
       ...users.map(u => ({ id: u._id, name: u.username, type: 'user' })),
       ...groups.map(g => ({ id: g._id, name: g.name, type: 'group', joinCode: g.joinCode }))
