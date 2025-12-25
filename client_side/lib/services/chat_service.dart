@@ -1,36 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:namer_app/models/message.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:http/http.dart' as http;
 import '../api_config.dart';
 import 'auth_service.dart';
 import '../models/chat.dart';
 
-class MessageModel {
-  final String id; 
-  final String senderId;
-  final String text;
-  final String timestamp;
-  String status;
-
-  MessageModel(
-      {required this.id, required this.senderId, required this.text, required this.timestamp, required this.status});
-
-  factory MessageModel.fromJson(Map<String, dynamic> json) {
-    return MessageModel(
-      id: (json['_id'] ?? '').toString(), 
-      senderId: (json['sender'] ?? json['senderId'] ?? '').toString(),
-      text: (json['text'] ?? '').toString(),
-      status: (json['status'] ?? 'sent').toString(),
-      timestamp: json['createdAt'] != null
-          ? DateTime.parse(json['createdAt'])
-              .toLocal()
-              .toString()
-              .substring(11, 16)
-          : (json['timestamp'] ?? ''),
-    );
-  }
-}
 
 class ChatService extends ChangeNotifier {
   IO.Socket? socket;
@@ -44,6 +20,11 @@ class ChatService extends ChangeNotifier {
 
   String otherUserTyping = "";
   String otherUserDraft = "";
+
+  //for paginated fetch of messages. 
+  bool isLoading = false;
+  bool hasMore = true;
+  final int _limit = 20;
 
   // INITIALIZE: Get user data and connect socket
   Future<void> init() async {
@@ -61,7 +42,7 @@ class ChatService extends ChangeNotifier {
             .enableAutoConnect()
             .build());
 
-    socket!.onConnect((_) => print('✅ Connected to Socket Server'));
+    socket!.onConnect((_) => print('Connected to Socket Server'));
 
 
     socket!.on('receive_message', (data) {
@@ -75,7 +56,7 @@ class ChatService extends ChangeNotifier {
         }
         
         messages = List.from(messages); 
-        notifyListeners();
+        Future.microtask(() => notifyListeners());
       }
     });
 
@@ -100,7 +81,7 @@ class ChatService extends ChangeNotifier {
         final chatToMove = chats.removeAt(index);
         chats.insert(0, chatToMove);
         
-        notifyListeners();
+        Future.microtask(() => notifyListeners());
       }
     });
 
@@ -111,7 +92,7 @@ class ChatService extends ChangeNotifier {
       
       if (index != -1) {
         chats[index].isTyping = isTyping;
-        notifyListeners();
+        Future.microtask(() => notifyListeners());
       }
     });
 
@@ -135,21 +116,21 @@ class ChatService extends ChangeNotifier {
           createdAt: chats[chatIndex].lastMessage!.createdAt,
         );
       }
-      notifyListeners();
+      Future.microtask(() => notifyListeners());
     });
 
     socket!.on('message_deleted', (data) {
       final String deletedId = data['messageId'];
       messages.removeWhere((m) => m.id == deletedId);
       messages = List.from(messages);
-      notifyListeners();
+      Future.microtask(() => notifyListeners());
     });
 
     // Listen for typing updates
     socket!.on('current_draft', (data) {
       otherUserTyping = data['sender'] ?? "";
       otherUserDraft = data['draft'] ?? "";
-      notifyListeners();
+      Future.microtask(() => notifyListeners());
     });
   }
 
@@ -162,6 +143,7 @@ class ChatService extends ChangeNotifier {
   void joinRoom(String chatId) {
     activeChatId = chatId;
     messages.clear(); // Clear old screen data
+    hasMore = true; //reset pagination
     socket?.emit('join_room', chatId);
     
     final index = chats.indexWhere((c) => c.id == chatId);
@@ -169,7 +151,7 @@ class ChatService extends ChangeNotifier {
       chats[index].unreadCount = 0;
     }
     
-    notifyListeners();
+    Future.microtask(() => notifyListeners());
   }
 
   void leaveChat() {
@@ -177,28 +159,46 @@ class ChatService extends ChangeNotifier {
     messages.clear();
     otherUserTyping = "";
     otherUserDraft = "";
-    notifyListeners();
+    Future.microtask(() => notifyListeners());
   }
 
-  //FETCH HISTORY: Load saved messages from MongoDB
-  Future<void> fetchMessageHistory(String chatId) async {
+  Future<void> fetchMessages(String chatId, {bool isLoadMore = false}) async {
+    if (isLoading || (!hasMore && isLoadMore)) return;
+
+    isLoading = true;
+    notifyListeners();
+
     try {
-      // Matches the app.use('/api/messages', ...) defined in Node.js
-      final response =
-          await http.get(Uri.parse('${ApiConfig.baseUrl}/messages/$chatId'));
+      String url = '${ApiConfig.baseUrl}/messages/paginated/$chatId?limit=$_limit';
+      
+      // If loading more, append the 'before' timestamp of our oldest message
+      if (isLoadMore && messages.isNotEmpty) {
+        final lastTimestamp = messages.last.rawTimestamp;
+        url += '&before=$lastTimestamp';
+      }
+
+      final response = await http.get(Uri.parse(url));
 
       if (response.statusCode == 200) {
         final List<dynamic> history = jsonDecode(response.body);
+        final List<MessageModel> newMessages = history.map((m) => MessageModel.fromJson(m)).toList();
 
-        messages = history.map((m) => MessageModel.fromJson(m)).toList();
+        if (isLoadMore) {
+          messages.addAll(newMessages);
+        } else {
+          messages = newMessages;
+        }
+
+        // If we got fewer messages than the limit, we reached the end
+        hasMore = newMessages.length == _limit;
         
-        markAsSeen(chatId);
-        
-        notifyListeners();
-        print("✅ Successfully loaded ${messages.length} messages");
+        if (!isLoadMore) markAsSeen(chatId);
       }
     } catch (e) {
-      print("❌ Error fetching history: $e");
+      print("Pagination Error: $e");
+    } finally {
+      isLoading = false;
+      Future.microtask(() => notifyListeners());
     }
   }
 
@@ -257,7 +257,7 @@ class ChatService extends ChangeNotifier {
         });
       }
     } catch (e) {
-      print("❌ Error deleting message: $e");
+      print("Error deleting message: $e");
     }
   }
 
