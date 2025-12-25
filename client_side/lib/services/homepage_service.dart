@@ -16,6 +16,9 @@ class HomepageService {
       if (userId == null) throw Exception('User session not found');
 
       final url = Uri.parse('${ApiConfig.baseUrl}/chats/$userId');
+
+      print(url);
+
       final response = await http.get(url);
 
       if (response.statusCode == 200) {
@@ -40,7 +43,7 @@ class HomepageService {
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body);
-      }
+      } 
       return null; 
     } catch (e) {
       print("Search service error: $e");

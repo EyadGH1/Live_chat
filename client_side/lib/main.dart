@@ -12,8 +12,6 @@ void main() async {
 
   // We don't call .connect() here because the user might not be logged in yet.
   // Instead, the ChatService will handle connection once it has user data.
-  final authService = AuthService();
-  await authService.clearUserData();
   
   runApp(
     ChangeNotifierProvider(
@@ -23,7 +21,7 @@ void main() async {
   );
 }
 
-class MainApp extends StatelessWidget {
+class MainApp extends StatelessWidget { 
   const MainApp({super.key});
 
   @override

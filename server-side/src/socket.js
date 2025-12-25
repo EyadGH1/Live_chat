@@ -43,7 +43,7 @@ export const initializeSocket = (io) => {
                 });
 
                 const savedMessage = await newMessage.save();
-                console.log("✅ Message saved to DB:", savedMessage._id);
+                console.log("Message saved to DB:", savedMessage._id);
 
                 // 2. Update the Chat document with the lastMessage ID
                 const updatedChat = await Chat.findByIdAndUpdate(
@@ -53,7 +53,7 @@ export const initializeSocket = (io) => {
                 ).populate('members');
 
                 if (updatedChat) {
-                    console.log("✅ Chat updated with lastMessage");
+                    console.log("Chat updated with lastMessage");
 
                     const payload = {
                         _id: savedMessage._id,
@@ -80,7 +80,7 @@ export const initializeSocket = (io) => {
                 });
 
             } catch (err) {
-                console.error("❌ Error in send_message:", err.message);
+                console.error("Error in send_message:", err.message);
             }
         });
 

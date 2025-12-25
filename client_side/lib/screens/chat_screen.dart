@@ -16,19 +16,42 @@ class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
+  ChatService? _chatService;
+
+
   @override
   void initState() {
     super.initState();
+
+    _scrollController.addListener(_onScroll);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final service = context.read<ChatService>();
       service.joinRoom(widget.chatId);
-      service.fetchMessageHistory(widget.chatId);
+      service.fetchMessages(widget.chatId);
     });
+  }
+
+  void _onScroll() {
+    // If we are close to the top of the list
+    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 20) {
+      final service = Provider.of<ChatService>(context, listen: false);
+      if (service.hasMore && !service.isLoading) {
+        service.fetchMessages(widget.chatId, isLoadMore: true);
+      }
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _chatService = Provider.of<ChatService>(context, listen: false);
   }
 
   @override
   void dispose() {
-    context.read<ChatService>().leaveChat();
+    _scrollController.removeListener(_onScroll);
+    _chatService?.leaveChat();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -88,8 +111,15 @@ class _ChatScreenState extends State<ChatScreen> {
             child: ListView.builder(
               controller: _scrollController,
               reverse: true,
-              itemCount: messages.length,
+              itemCount: messages.length + (chatService.hasMore ? 1 : 0),
               itemBuilder: (context, index) {
+
+                if (index == messages.length) {
+                  return const Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  );
+                }
                 final msg = messages[index];
                 final bool isMe = msg.senderId == myId;
 

@@ -1,0 +1,31 @@
+class MessageModel {
+  final String id;
+  final String senderId;
+  final String text;
+  final String timestamp; // For display
+  final String rawTimestamp; // For pagination
+  String status;
+
+  MessageModel({
+    required this.id,
+    required this.senderId,
+    required this.text,
+    required this.timestamp,
+    required this.rawTimestamp,
+    required this.status,
+  });
+
+  factory MessageModel.fromJson(Map<String, dynamic> json) {
+    final rawDate = json['createdAt'] ?? '';
+    return MessageModel(
+      id: (json['_id'] ?? '').toString(),
+      senderId: (json['sender'] ?? json['senderId'] ?? '').toString(),
+      text: (json['text'] ?? '').toString(),
+      status: (json['status'] ?? 'sent').toString(),
+      rawTimestamp: rawDate,
+      timestamp: rawDate.isNotEmpty
+          ? DateTime.parse(rawDate).toLocal().toString().substring(11, 16)
+          : '',
+    );
+  }
+}
