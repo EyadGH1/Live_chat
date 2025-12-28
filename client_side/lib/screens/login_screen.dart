@@ -54,7 +54,7 @@ class LoginScreenState extends State<LoginScreen> {
         final data = jsonDecode(response.body);
         print("Login Success: $data");
 
-        final user = User.fromJson(data);
+        final user = User.fromJson(data['user']);
 
         await AuthService().saveUser(user);
 
@@ -106,7 +106,7 @@ class LoginScreenState extends State<LoginScreen> {
 
             // Username/Email/Phone Input Field
             InputField(
-              hintText: 'Username or Email', // Actualizado para informar al usuario
+              hintText: 'Username or Email', 
               icon: Icons.person_outline,
               controller: _identifierController,
             ),

@@ -27,6 +27,8 @@ const ContactSchema = new mongoose.Schema(
         ref: 'User',
         required: true,
     },
+
+    isFavorite: { type: Boolean, default: false },
     
     blockedBy: {
       type: mongoose.Schema.Types.ObjectId,

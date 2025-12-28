@@ -9,7 +9,6 @@ import 'package:namer_app/models/chat.dart';
 import 'package:namer_app/services/homepage_service.dart';
 import 'package:namer_app/services/chat_service.dart';
 import 'package:namer_app/theme/app_colors.dart';
-import 'package:namer_app/router.dart';
 import 'create_group.dart';
 import 'archived_chats_screen.dart';
 
