@@ -7,7 +7,6 @@ import '../api_config.dart';
 import 'auth_service.dart';
 import '../models/chat.dart';
 
-
 class ChatService extends ChangeNotifier {
   IO.Socket? socket;
   final AuthService _authService = AuthService();
@@ -18,15 +17,16 @@ class ChatService extends ChangeNotifier {
   String? userName;
   String? activeChatId;
 
-  String otherUserTyping = "";
-  String otherUserDraft = "";
+  // NEW: Store multiple typing users
+  // Format: { "userId": { "name": "Andre", "draft": "Hello..." } }
+  Map<String, Map<String, String>> typingUsers = {};
 
-  //for paginated fetch of messages. 
   bool isLoading = false;
   bool hasMore = true;
   final int _limit = 20;
 
-  // INITIALIZE: Get user data and connect socket
+  // --- INITIALIZATION ---
+
   Future<void> init() async {
     final userData = await _authService.getUserData();
     userId = userData['id'];
@@ -38,34 +38,37 @@ class ChatService extends ChangeNotifier {
         ApiConfig.baseUrl,
         IO.OptionBuilder()
             .setTransports(['websocket', 'polling'])
-            .setQuery({'userId': userId}) 
+            .setQuery({'userId': userId})
             .enableAutoConnect()
             .build());
 
     socket!.onConnect((_) => print('Connected to Socket Server'));
 
-
+    // Listen for incoming messages
     socket!.on('receive_message', (data) {
       final newMessage = MessageModel.fromJson(data);
-      
+
       if (data['chatId'] == activeChatId) {
         messages.insert(0, newMessage);
-        
+
+        // Remove from typing map because the message is now sent
+        typingUsers.remove(newMessage.senderId);
+
         if (newMessage.senderId != userId) {
           markAsSeen(data['chatId']);
         }
-        
-        messages = List.from(messages); 
+
+        messages = List.from(messages);
         Future.microtask(() => notifyListeners());
       }
     });
 
+    // Global listener for chat list updates
     socket!.on('receive_message_global', (data) {
       final String incomingChatId = data['chatId'];
       final index = chats.indexWhere((c) => c.id == incomingChatId);
-      
-      if (index != -1) {
 
+      if (index != -1) {
         chats[index].lastMessage = LastMessage(
           id: data['_id'],
           text: data['text'],
@@ -73,23 +76,43 @@ class ChatService extends ChangeNotifier {
           status: data['status'] ?? 'sent',
           createdAt: DateTime.parse(data['createdAt']),
         );
-        
+
         if (data['sender'].toString() != userId) {
           chats[index].unreadCount += 1;
         }
-        
+
         final chatToMove = chats.removeAt(index);
         chats.insert(0, chatToMove);
-        
+
         Future.microtask(() => notifyListeners());
       }
     });
 
+    // Listen for real-time draft updates from multiple users (Real-time Preview)
+    socket!.on('current_draft', (data) {
+      final String typingId = data['senderId'] ?? "";
+      final String typingName = data['sender'] ?? "User";
+      final String draft = data['draft'] ?? "";
+
+      if (typingId.isEmpty || typingId == userId) return;
+
+      if (draft.isEmpty) {
+        typingUsers.remove(typingId);
+      } else {
+        typingUsers[typingId] = {
+          'name': typingName,
+          'draft': draft,
+        };
+      }
+      Future.microtask(() => notifyListeners());
+    });
+
+    // Global "User is typing" indicator (for Chat List)
     socket!.on('user_typing_global', (data) {
       final String incomingChatId = data['chatId'];
       final bool isTyping = data['isTyping'];
       final index = chats.indexWhere((c) => c.id == incomingChatId);
-      
+
       if (index != -1) {
         chats[index].isTyping = isTyping;
         Future.microtask(() => notifyListeners());
@@ -98,7 +121,7 @@ class ChatService extends ChangeNotifier {
 
     socket!.on('messages_seen_update', (data) {
       final String incomingChatId = data['chatId'];
-      
+
       if (incomingChatId == activeChatId) {
         for (var msg in messages) {
           msg.status = 'seen';
@@ -125,84 +148,39 @@ class ChatService extends ChangeNotifier {
       messages = List.from(messages);
       Future.microtask(() => notifyListeners());
     });
-
-    // Listen for typing updates
-    socket!.on('current_draft', (data) {
-      otherUserTyping = data['sender'] ?? "";
-      otherUserDraft = data['draft'] ?? "";
-      Future.microtask(() => notifyListeners());
-    });
   }
+
+  // chat managment
 
   void setInitialChats(List<ChatModel> initialChats) {
     chats = initialChats;
     notifyListeners();
   }
 
-  //OIN ROOM: Live connection to a specific chat
   void joinRoom(String chatId) {
     activeChatId = chatId;
-    messages.clear(); // Clear old screen data
-    hasMore = true; //reset pagination
+    messages.clear();
+    typingUsers.clear();
+    hasMore = true;
     socket?.emit('join_room', chatId);
-    
+
     final index = chats.indexWhere((c) => c.id == chatId);
     if (index != -1) {
       chats[index].unreadCount = 0;
     }
-    
+
     Future.microtask(() => notifyListeners());
   }
 
   void leaveChat() {
     activeChatId = null;
     messages.clear();
-    otherUserTyping = "";
-    otherUserDraft = "";
+    typingUsers.clear();
     Future.microtask(() => notifyListeners());
   }
 
-  Future<void> fetchMessages(String chatId, {bool isLoadMore = false}) async {
-    if (isLoading || (!hasMore && isLoadMore)) return;
-
-    isLoading = true;
-    notifyListeners();
-
-    try {
-      String url = '${ApiConfig.baseUrl}/messages/paginated/$chatId?limit=$_limit';
-      
-      // If loading more, append the 'before' timestamp of our oldest message
-      if (isLoadMore && messages.isNotEmpty) {
-        final lastTimestamp = messages.last.rawTimestamp;
-        url += '&before=$lastTimestamp';
-      }
-
-      final response = await http.get(Uri.parse(url));
-
-      if (response.statusCode == 200) {
-        final List<dynamic> history = jsonDecode(response.body);
-        final List<MessageModel> newMessages = history.map((m) => MessageModel.fromJson(m)).toList();
-
-        if (isLoadMore) {
-          messages.addAll(newMessages);
-        } else {
-          messages = newMessages;
-        }
-
-        // If we got fewer messages than the limit, we reached the end
-        hasMore = newMessages.length == _limit;
-        
-        if (!isLoadMore) markAsSeen(chatId);
-      }
-    } catch (e) {
-      print("Pagination Error: $e");
-    } finally {
-      isLoading = false;
-      Future.microtask(() => notifyListeners());
-    }
-  }
-
-  Future<void> updateChatStatus(String chatId, Map<String, dynamic> data) async {
+  Future<void> updateChatStatus(
+      String chatId, Map<String, dynamic> data) async {
     try {
       final response = await http.patch(
         Uri.parse('${ApiConfig.baseUrl}/chats/$chatId/status'),
@@ -213,13 +191,15 @@ class ChatService extends ChangeNotifier {
       if (response.statusCode == 200) {
         final index = chats.indexWhere((c) => c.id == chatId);
         if (index != -1) {
-          if (data.containsKey('isFavorite')) chats[index].isFavorite = data['isFavorite'];
-          if (data.containsKey('isArchived')) chats[index].isArchived = data['isArchived'];
-          
+          if (data.containsKey('isFavorite'))
+            chats[index].isFavorite = data['isFavorite'];
+          if (data.containsKey('isArchived'))
+            chats[index].isArchived = data['isArchived'];
+
           chats.sort((a, b) {
             if (a.isFavorite && !b.isFavorite) return -1;
             if (!a.isFavorite && b.isFavorite) return 1;
-            
+
             DateTime dateA = a.lastMessage?.createdAt ?? DateTime(2000);
             DateTime dateB = b.lastMessage?.createdAt ?? DateTime(2000);
             return dateB.compareTo(dateA);
@@ -234,7 +214,8 @@ class ChatService extends ChangeNotifier {
 
   Future<void> deleteChat(String chatId) async {
     try {
-      final response = await http.delete(Uri.parse('${ApiConfig.baseUrl}/chats/$chatId'));
+      final response =
+          await http.delete(Uri.parse('${ApiConfig.baseUrl}/chats/$chatId'));
       if (response.statusCode == 200) {
         chats.removeWhere((c) => c.id == chatId);
         notifyListeners();
@@ -244,7 +225,60 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteMessage(String messageId, String chatId) async {
+  // Messages management
+
+  Future<void> fetchMessages(String chatId, {bool isLoadMore = false}) async {
+    if (isLoading || (!hasMore && isLoadMore)) return;
+
+    isLoading = true;
+    notifyListeners();
+
+    try {
+      String url =
+          '${ApiConfig.baseUrl}/messages/paginated/$chatId?limit=$_limit';
+
+      if (isLoadMore && messages.isNotEmpty) {
+        final lastTimestamp = messages.last.rawTimestamp;
+        url += '&before=$lastTimestamp';
+      }
+
+      final response = await http.get(Uri.parse(url));
+
+      if (response.statusCode == 200) {
+        final List<dynamic> history = jsonDecode(response.body);
+        final List<MessageModel> newMessages =
+            history.map((m) => MessageModel.fromJson(m)).toList();
+
+        if (isLoadMore) {
+          messages.addAll(newMessages);
+        } else {
+          messages = newMessages;
+        }
+
+        hasMore = newMessages.length == _limit;
+        if (!isLoadMore) markAsSeen(chatId);
+      }
+    } catch (e) {
+      print("Pagination Error: $e");
+    } finally {
+      isLoading = false;
+      Future.microtask(() => notifyListeners());
+    }
+  }
+
+  void sendMessage(String chatId, String text) {
+    if (socket == null || userId == null) return;
+
+    final messageData = {
+      'chatId': chatId,
+      'senderId': userId,
+      'text': text,
+    };
+
+    socket!.emit('send_message', messageData);
+  }
+
+  void deleteMessage(String messageId, String chatId) async {
     try {
       final response = await http.delete(
         Uri.parse('${ApiConfig.baseUrl}/messages/$messageId'),
@@ -261,20 +295,8 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  // Emit to socket (Backend handles the DB save)
-  void sendMessage(String chatId, String text) {
-    if (socket == null || userId == null) return;
+  // real time updates
 
-    final messageData = {
-      'chatId': chatId,
-      'senderId': userId,
-      'text': text,
-    };
-
-    socket!.emit('send_message', messageData);
-  }
-
-  //  Tell others you are typing
   void sendTypingUpdate(String chatId, String text) {
     socket?.emit('typing_update', {
       'room': chatId,
@@ -292,4 +314,6 @@ class ChatService extends ChangeNotifier {
       });
     }
   }
+
+  int get typingCount => typingUsers.length;
 }

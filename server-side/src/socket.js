@@ -69,7 +69,7 @@ export const initializeSocket = (io) => {
                     });
                 }
 
-                // 3. Broadcast to the room
+                // Broadcast to the room
                 io.to(chatId).emit('receive_message', {
                     _id: savedMessage._id,
                     chatId: chatId,
@@ -84,26 +84,28 @@ export const initializeSocket = (io) => {
             }
         });
 
-        socket.on('typing_update', async (data) => {
-            const { room, sender, senderId, draft } = data;
+       socket.on('typing_update', async (data) => {
+    const { room, sender, senderId, draft } = data;
 
-            const chat = await Chat.findById(room);
-            if (chat) {
-                chat.members.forEach(memberId => {
-                    if (memberId.toString() !== senderId) {
-                        io.to(memberId.toString()).emit('user_typing_global', {
-                            chatId: room,
-                            isTyping: draft.length > 0
-                        });
-                    }
+
+    const chat = await Chat.findById(room);
+    if (chat) {
+        chat.members.forEach(memberId => {
+            if (memberId.toString() !== senderId) {
+                io.to(memberId.toString()).emit('user_typing_global', {
+                    chatId: room,
+                    isTyping: draft.length > 0
                 });
             }
-
-            socket.to(room).emit('current_draft', {
-                sender: sender,
-                draft: draft,
-            });
         });
+    }
+
+    socket.to(room).emit('current_draft', {
+        sender: sender,
+        senderId: senderId, 
+        draft: draft,
+    });
+});
 
         socket.on('mark_as_seen', async ({ chatId, userId }) => {
             try {
