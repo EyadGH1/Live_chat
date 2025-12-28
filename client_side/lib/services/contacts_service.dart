@@ -173,6 +173,7 @@ class ContactService {
       throw Exception('Connection error: $e');
     }
   }
+<<<<<<< HEAD
 
   Future<void> updateContactStatus(String contactId, Map<String, dynamic> data) async {
     try {
@@ -203,4 +204,6 @@ class ContactService {
       throw Exception('Connection error: $e');
     }
   }
+=======
+>>>>>>> cca361d (new schemas, contacts screen and request based chat creation)
 }

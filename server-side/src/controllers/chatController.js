@@ -175,6 +175,7 @@ export const getChatsByUserId = async (req, res) => {
   }
 };
 
+
 export const updateChatStatus = async (req, res) => {
   try {
     const { chatId } = req.params;
