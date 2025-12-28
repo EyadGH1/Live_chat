@@ -84,28 +84,41 @@ export const initializeSocket = (io) => {
             }
         });
 
-       socket.on('typing_update', async (data) => {
-    const { room, sender, senderId, draft } = data;
+    // A simple in-memory cache to prevent redundant DB hits
+    const activeTypers = new Set();
 
-
-    const chat = await Chat.findById(room);
-    if (chat) {
-        chat.members.forEach(memberId => {
-            if (memberId.toString() !== senderId) {
-                io.to(memberId.toString()).emit('user_typing_global', {
-                    chatId: room,
-                    isTyping: draft.length > 0
-                });
-            }
+    socket.on('typing_update', async (data) => {
+        const { room, sender, senderId, draft } = data;
+        const typingKey = `${room}_${senderId}`;
+        // Broadcast the draft characters immediately to everyone in the room
+        socket.to(room).emit('current_draft', {
+            sender,
+            senderId,
+            draft,
         });
-    }
-
-    socket.to(room).emit('current_draft', {
-        sender: sender,
-        senderId: senderId, 
-        draft: draft,
+        // Only query DB and notify chat list if the "typing state" actually changed
+        if (draft.length > 0 && !activeTypers.has(typingKey)) {
+            activeTypers.add(typingKey);
+            broadcastGlobalTyping(room, senderId, true);
+        } else if (draft.length === 0 && activeTypers.has(typingKey)) {
+            activeTypers.delete(typingKey);
+            broadcastGlobalTyping(room, senderId, false);
+        }
     });
-});
+
+async function broadcastGlobalTyping(room, senderId, isTyping) {
+    const chat = await Chat.findById(room).lean(); 
+    if (!chat) return;
+    
+    chat.members.forEach(memberId => {
+        if (memberId.toString() !== senderId) {
+            io.to(memberId.toString()).emit('user_typing_global', {
+                chatId: room,
+                isTyping
+            });
+        }
+    });
+}
 
         socket.on('mark_as_seen', async ({ chatId, userId }) => {
             try {

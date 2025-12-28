@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../api_config.dart';
 import 'auth_service.dart';
 import '../models/chat.dart';
+import 'dart:async';
 
 class ChatService extends ChangeNotifier {
   IO.Socket? socket;
@@ -17,7 +18,7 @@ class ChatService extends ChangeNotifier {
   String? userName;
   String? activeChatId;
 
-  // NEW: Store multiple typing users
+  // Store multiple typing users
   // Format: { "userId": { "name": "Andre", "draft": "Hello..." } }
   Map<String, Map<String, String>> typingUsers = {};
 
@@ -25,7 +26,7 @@ class ChatService extends ChangeNotifier {
   bool hasMore = true;
   final int _limit = 20;
 
-  // --- INITIALIZATION ---
+  // INITIALIZATION
 
   Future<void> init() async {
     final userData = await _authService.getUserData();
@@ -296,13 +297,17 @@ class ChatService extends ChangeNotifier {
   }
 
   // real time updates
-
+  Timer? _typingTimer;
   void sendTypingUpdate(String chatId, String text) {
-    socket?.emit('typing_update', {
-      'room': chatId,
-      'sender': userName,
-      'senderId': userId,
-      'draft': text,
+    if (_typingTimer?.isActive ?? false) _typingTimer!.cancel();
+
+    _typingTimer = Timer(const Duration(milliseconds: 150), () {
+      socket?.emit('typing_update', {
+        'room': chatId,
+        'sender': userName,
+        'senderId': userId,
+        'draft': text,
+      });
     });
   }
 
