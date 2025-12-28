@@ -10,10 +10,11 @@ class HomepageService {
   /// 1. FETCH ACTIVE CHATS
   Future<List<ChatModel>> getUserChats() async {
     try {
-      final userData = await _authService.getUserData();
-      final userId = userData['id'];
-
-      if (userId == null) throw Exception('User session not found');
+      final user = await _authService.getUser();
+      if(user == null){
+        throw Exception("User session not found");
+      }
+      final userId = user.id;
 
       final url = Uri.parse('${ApiConfig.baseUrl}/chats/$userId');
 
@@ -68,43 +69,21 @@ class HomepageService {
     }
   }
 
-  /// 4. GET OR CREATE DIRECT CHAT
-  Future<String> getOrCreateChat(String recipientId) async {
-    try {
-      final userData = await _authService.getUserData();
-      final url = Uri.parse('${ApiConfig.baseUrl}/chats/direct');
-
-      final response = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'currentUserId': userData['id'],
-          'recipientId': recipientId,
-        }),
-      );
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return data['_id'];
-      } else {
-        throw Exception('Could not initialize chat');
-      }
-    } catch (e) {
-      throw Exception('Handshake error: $e');
-    }
-  }
-
   /// 5. JOIN GROUP
   Future<void> joinGroup(String joinCode) async {
     try {
-      final userData = await _authService.getUserData();
+      final user = await _authService.getUser();
+      if(user == null){
+        throw Exception("User session not found");
+      }
+      
       final url = Uri.parse('${ApiConfig.baseUrl}/chats/join_group');
 
       final response = await http.post(
         url,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
-          'userId': userData['id'],
+          'userId': user.id,
           'joinCode': joinCode,
         }),
       );

@@ -107,7 +107,7 @@ class ChatTile extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 28,
-              backgroundColor: chat.type == 'user' ? Colors.blueGrey : AppPrimaryColor,
+              backgroundColor: AppPrimaryColor,
               child: Text(
                 chat.name.isNotEmpty ? chat.name[0].toUpperCase() : '?',
                 style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
@@ -147,7 +147,7 @@ class ChatTile extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          chat.isTyping ? 'is writing...' : (chat.lastMessage?.text ?? (chat.type == 'user' ? 'Tap to start chatting' : 'No messages yet')),
+                          chat.isTyping ? 'is writing...' : (chat.lastMessage?.text ?? 'No messages yet'),
                           style: TextStyle(
                             color: chat.isTyping ? AppPrimaryColor : Colors.grey[400],
                             fontSize: 14,

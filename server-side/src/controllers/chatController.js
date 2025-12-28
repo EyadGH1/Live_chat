@@ -1,7 +1,10 @@
 import { Chat } from '../models/Chat.js';
 import { Message } from '../models/Message.js';
 import { User } from '../models/User.js';
+import { ChatMember } from '../models/ChatMember.js';
 import crypto from 'crypto';
+import { Contact } from '../models/Contact.js';
+import mongoose from 'mongoose';
 
 export const createChat = async (req, res) => {
   try {
@@ -29,46 +32,147 @@ export const createChat = async (req, res) => {
   }
 };
 
+// Start or get existing chat with a contact
+export const startChatWithContact = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const { userId, contactId } = req.body;
+
+    // Verify they are contacts
+    const contact = await Contact.findOne({
+      userId,
+      contactId,
+      status: 'accepted',
+    }).session(session);
+
+    if (!contact) {
+      return res.status(403).json({ message: 'Not in your contacts' });
+    }
+
+    // Check if chat already exists
+    let dmChat = await Chat.findOne({
+      isGroup: false,
+      members: { $all: [userId, contactId], $size: 2 },
+    }).session(session);
+
+    if (!dmChat) {
+      // Create new DM chat
+      dmChat = await Chat.create(
+        [
+          {
+            isGroup: false,
+            members: [userId, contactId],
+          },
+        ],
+        { session }
+      );
+      dmChat = dmChat[0];
+    }
+
+    // Ensure ChatMember documents exist (unarchive if needed)
+    await ChatMember.bulkWrite(
+      [
+        {
+          updateOne: {
+            filter: { chatId: dmChat._id, userId },
+            update: { 
+              $setOnInsert: { chatId: dmChat._id, userId },
+              $set: { deletedAt: null, isArchived: false }
+            },
+            upsert: true,
+          },
+        },
+        {
+          updateOne: {
+            filter: { chatId: dmChat._id, userId: contactId },
+            update: { 
+              $setOnInsert: { chatId: dmChat._id, userId: contactId },
+              $set: { deletedAt: null, isArchived: false }
+            },
+            upsert: true,
+          },
+        },
+      ],
+      { session }
+    );
+
+    await session.commitTransaction();
+    session.endSession();
+    
+    return res.json({ chatId: dmChat._id });
+  } catch (err) {
+    await session.abortTransaction();
+    session.endSession();
+    console.error(err);
+    return res.status(500).json({ message: 'Server error' });
+  }
+};
+
 export const getChatsByUserId = async (req, res) => {
   try {
-    const userId = req.params.id;
-    const isArchivedQuery = req.query.archived === "true";
+    const userId = req.params.userId;
 
-    const chats = await Chat.find({ 
-      members: userId,
-      isArchived: isArchivedQuery ? true : { $ne: true } 
+    const chatMembers = await ChatMember.find({
+      userId,
+      deletedAt: null,
     })
-      .populate('members', 'username')
       .populate({
-        path: 'lastMessage',
-        populate: { path: 'sender', select: 'username' }
+        path: 'chatId',
+        populate: [
+          { path: 'members', select: 'username' },
+          {
+            path: 'lastMessage',
+            populate: { path: 'sender', select: 'username' },
+          },
+        ],
       })
       .sort({ isFavorite: -1, updatedAt: -1 });
 
-    if (!chats) return res.status(404).json({ error: "No chats found" });
+    if (!chatMembers.length) {
+      return res.status(200).json([]);
+    }
 
-    const formattedChats = chats.map(chat => ({
-      _id: chat._id,
-      isGroup: chat.isGroup,
-      isFavorite: chat.isFavorite || false,
-      isArchived: chat.isArchived || false,
-      name: chat.name,
-      joinCode: chat.joinCode,
-      members: chat.members,
-      lastMessage: chat.lastMessage ? {
-        _id: chat.lastMessage._id,
-        text: chat.lastMessage.text,
-        sender: chat.lastMessage.sender?.username || 'System',
-        createdAt: chat.lastMessage.createdAt
-      } : null,
-      updatedAt: chat.updatedAt
-    }));
+    const formattedChats = chatMembers.map(cm => {
+      const chat = cm.chatId;
+
+      return {
+        _id: chat._id,
+        isGroup: chat.isGroup,
+
+        // Per-user state (FROM ChatMember)
+        isFavorite: cm.isFavorite,
+        isArchived: cm.isArchived,
+
+        // Chat-wide data
+        name: chat.isGroup
+          ? chat.name
+          : chat.members.find(m => m._id.toString() !== userId)?.username,
+
+        joinCode: chat.joinCode,
+        members: chat.members,
+
+        lastMessage: chat.lastMessage
+          ? {
+              _id: chat.lastMessage._id,
+              text: chat.lastMessage.text,
+              sender: chat.lastMessage.sender?.username || 'System',
+              createdAt: chat.lastMessage.createdAt,
+            }
+          : null,
+
+        updatedAt: chat.updatedAt,
+      };
+    });
 
     return res.status(200).json(formattedChats);
   } catch (err) {
+    console.error(err);
     return res.status(500).json({ error: 'Failed to fetch chats.' });
   }
 };
+
 
 export const updateChatStatus = async (req, res) => {
   try {
@@ -116,76 +220,5 @@ export const joinGroup = async (req, res) => {
     res.status(200).json({ message: `Joined ${group.name}` });
   } catch (err) {
     res.status(500).json({ error: "Failed to join group" });
-  }
-};
-
-export const getOrCreateDirectChat = async (req, res) => {
-  try {
-    const { currentUserId, recipientId } = req.body;
-
-    let chat = await Chat.findOne({
-      isGroup: false,
-      members: { $all: [currentUserId, recipientId], $size: 2 }
-    });
-
-    if (!chat) {
-      chat = await Chat.create({
-        isGroup: false,
-        members: [currentUserId, recipientId],
-      });
-    }
-
-    await User.updateMany(
-      { _id: { $in: [currentUserId, recipientId] } },
-      { $addToSet: { chats: chat._id } }
-    );
-
-    res.status(200).json(chat);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-export const searchEverything = async (req, res) => {
-  try {
-    const { query, currentUserId } = req.query;
-
-    if (!query) return res.json([]);
-
-    const currentUser = await User.findById(currentUserId).populate('chats');
-    if (!currentUser) return res.status(404).json({ error: "User not found" });
-
-    const existingContactIds = [];
-    const existingGroupIds = [];
-
-    currentUser.chats.forEach(chat => {
-      if (chat.isGroup) {
-        existingGroupIds.push(chat._id.toString());
-      } else {
-        const otherMember = chat.members.find(m => m.toString() !== currentUserId);
-        if (otherMember) existingContactIds.push(otherMember.toString());
-      }
-    });
-
-    const users = await User.find({
-      username: { $regex: query, $options: 'i' },
-      _id: { $nin: [currentUserId, ...existingContactIds] } 
-    }).select('username _id').limit(10);
-
-    const groups = await Chat.find({
-      isGroup: true,
-      name: { $regex: query, $options: 'i' },
-      _id: { $nin: existingGroupIds }
-    }).limit(10);
-
-    const results = [
-      ...users.map(u => ({ id: u._id, name: u.username, type: 'user' })),
-      ...groups.map(g => ({ id: g._id, name: g.name, type: 'group', joinCode: g.joinCode }))
-    ];
-
-    res.status(200).json(results);
-  } catch (error) {
-    console.error('Search Error:', error);
-    res.status(500).json({ message: error.message });
   }
 };

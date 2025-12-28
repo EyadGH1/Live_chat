@@ -8,6 +8,7 @@ class ActionButton extends StatelessWidget {
   final bool isSecondary;
   final VoidCallback? onPressed;
   final bool isLoading;
+   final double? width;
 
   const ActionButton({
     super.key,
@@ -17,12 +18,13 @@ class ActionButton extends StatelessWidget {
     this.isSecondary = false,
     this.onPressed,
     this.isLoading = false,
+    this.width,
   });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: double.infinity,
+      width: width ?? double.infinity,
       height: 55,
       child: ElevatedButton.icon(
         onPressed: isLoading ? null : onPressed,

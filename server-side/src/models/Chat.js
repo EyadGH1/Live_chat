@@ -2,7 +2,6 @@ import mongoose from 'mongoose';
 
 const ChatSchema = new mongoose.Schema(
   {
-    // Distinguishes between 1-on-1 and Groups
     isGroup: { type: Boolean, default: false },
 
     // The "Source of Truth" for membership
@@ -23,9 +22,7 @@ const ChatSchema = new mongoose.Schema(
     lastMessage: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Message',
-    },
-    isFavorite: { type: Boolean, default: false },
-    isArchived: { type: Boolean, default: false },
+    }
   },
   { timestamps: true }
 );

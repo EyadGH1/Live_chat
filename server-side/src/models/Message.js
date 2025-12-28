@@ -16,7 +16,10 @@ const MessageSchema = new mongoose.Schema({
     type: String, 
     enum: ['sent', 'delivered', 'seen'], 
     default: 'sent' 
-  }
+  },
+
+  deletedAt: { type: Date }
+
 }, { timestamps: true });
 
 MessageSchema.index({ chat: 1, createdAt: -1 });

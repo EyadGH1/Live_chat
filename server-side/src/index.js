@@ -2,13 +2,16 @@ import express from 'express';
 import http from 'http';
 import { Server } from 'socket.io';
 import { connectDB } from './db.js';
-import chatRoutes from './routes/chatRoutes.js';
 import { initializeSocket } from './socket.js';
-import userRoutes from './routes/userRoutes.js';
 import dotenv from 'dotenv';
 import cors from 'cors';      
 import morgan from 'morgan';  
+
+import chatRoutes from './routes/chatRoutes.js';
+import userRoutes from './routes/userRoutes.js';
 import messageRoutes from './routes/messageRoutes.js';
+import contactRoutes from './routes/contactRoutes.js';
+
 dotenv.config();
 
 const app = express();
@@ -51,11 +54,13 @@ initializeSocket(io);
 app.use('/chats', chatRoutes);
 app.use('/users', userRoutes);
 app.use('/messages', messageRoutes);
+app.use('/contacts', contactRoutes);
+
 const PORT = 3000;
 
 // mmake the server visable on all local networks
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 Server listening on port ${PORT}`);
+  console.log(`Server listening on port ${PORT}`);
   console.log(`Access locally: http://localhost:${PORT}`);
   console.log(`Access on network: http://YOUR_PC_IP:${PORT}`);
 });
