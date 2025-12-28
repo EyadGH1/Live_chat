@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:namer_app/models/message.dart';
+import 'package:namer_app/models/user.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:http/http.dart' as http;
 import '../api_config.dart';
@@ -29,11 +30,11 @@ class ChatService extends ChangeNotifier {
   // INITIALIZATION
 
   Future<void> init() async {
-    final userData = await _authService.getUserData();
-    userId = userData['id'];
-    userName = userData['username'];
-
-    if (userId == null) return;
+  final user = await _authService.getUser();
+  if (user != null) {
+      userId = user.id;
+      userName = user.username;
+  }
 
     socket = IO.io(
         ApiConfig.baseUrl,

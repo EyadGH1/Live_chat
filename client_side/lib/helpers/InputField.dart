@@ -2,16 +2,27 @@ import 'package:flutter/material.dart';
 
 class InputField extends StatelessWidget {
   final String hintText;
-  final IconData icon;
-  final bool isPassword;
   final TextEditingController controller;
+  final IconData? icon;
+  final bool isPassword;
+  final VoidCallback? onSubmitted;
+  final Color? fillColor;
+  final double borderRadius;
+  final EdgeInsets contentPadding;
 
   const InputField({
     super.key,
     required this.hintText,
-    required this.icon,
     required this.controller,
+    this.icon,
     this.isPassword = false,
+    this.onSubmitted,
+    this.fillColor,
+    this.borderRadius = 14,
+    this.contentPadding = const EdgeInsets.symmetric(
+      horizontal: 16,
+      vertical: 12,
+    ),
   });
 
   @override
@@ -20,16 +31,21 @@ class InputField extends StatelessWidget {
       controller: controller,
       obscureText: isPassword,
       style: const TextStyle(color: Colors.white),
+      onSubmitted: (_) => onSubmitted?.call(),
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: TextStyle(color: Colors.grey[600]),
+        hintStyle: TextStyle(
+          color: Colors.white.withOpacity(0.4),
+        ),
         filled: true,
-        fillColor: Colors.white.withOpacity(0.08),
-        prefixIcon: Icon(icon, color: Colors.deepPurple),
+        fillColor: fillColor ?? Colors.white.withOpacity(0.08),
+        prefixIcon:
+            icon != null ? Icon(icon, color: Colors.deepPurple) : null,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(borderRadius),
           borderSide: BorderSide.none,
         ),
+        contentPadding: contentPadding,
       ),
     );
   }

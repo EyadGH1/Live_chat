@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:namer_app/helpers/action_button.dart';
 import 'package:namer_app/helpers/search_bar.dart';
-import 'package:namer_app/helpers/debouncer.dart';
 import 'package:namer_app/helpers/filter_helper.dart'; 
 import 'package:namer_app/helpers/home_widgets.dart';
 import 'package:namer_app/models/chat.dart';
@@ -23,10 +23,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
   final HomepageService _homepageService = HomepageService();
-  final _debouncer = Debouncer(milliseconds: 500);
 
   List<ChatModel> _filteredChats = [];
-  dynamic _matchedUser;
   bool _isLoading = true;
 
   @override
@@ -45,12 +43,20 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         context.read<ChatService>().setInitialChats(chats);
         setState(() {
-          _filteredChats = chats;
+          _filteredChats = chats.where((c) => !c.isArchived).toList();
           _isLoading = false;
         });
       }
     } catch (e) {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to load chats: $e'),
+            backgroundColor: AppErrorColor,
+          ),
+        );
+      }
     }
   }
 
@@ -64,45 +70,33 @@ class _HomeScreenState extends State<HomeScreen> {
         (chat) => chat.name
       );
     });
-
-    _debouncer.run(() async {
-      if (value.isEmpty) {
-        setState(() => _matchedUser = null);
-        return;
-      }
-      
-      try {
-        final currentUserId = context.read<ChatService>().userId;
-        if (currentUserId == null) return;
-
-        final results = await _homepageService.searchGlobal(value, currentUserId);
-        
-        setState(() {
-          _matchedUser = results.firstWhere(
-            (res) => res['type'] == 'user', 
-            orElse: () => null
-          );
-        });
-      } catch (e) {
-        print("Search error: $e");
-      }
-    });
   }
 
   void _showChatOptions(BuildContext context, ChatModel chat) {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppDarkBackground,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20))
+      ),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(chat.isFavorite ? Icons.star : Icons.star_border, color: Colors.yellow),
-              title: Text(chat.isFavorite ? 'Remove Favorite' : 'Mark Favorite', style: const TextStyle(color: Colors.white)),
+              leading: Icon(
+                chat.isFavorite ? Icons.star : Icons.star_border, 
+                color: Colors.yellow
+              ),
+              title: Text(
+                chat.isFavorite ? 'Remove Favorite' : 'Mark Favorite', 
+                style: const TextStyle(color: Colors.white)
+              ),
               onTap: () {
-                context.read<ChatService>().updateChatStatus(chat.id, {'isFavorite': !chat.isFavorite});
+                context.read<ChatService>().updateChatStatus(
+                  chat.id, 
+                  {'isFavorite': !chat.isFavorite}
+                );
                 Navigator.pop(context);
               },
             ),
@@ -110,7 +104,10 @@ class _HomeScreenState extends State<HomeScreen> {
               leading: const Icon(Icons.archive_outlined, color: Colors.blue),
               title: const Text('Archive Chat', style: TextStyle(color: Colors.white)),
               onTap: () {
-                context.read<ChatService>().updateChatStatus(chat.id, {'isArchived': true});
+                context.read<ChatService>().updateChatStatus(
+                  chat.id, 
+                  {'isArchived': true}
+                );
                 Navigator.pop(context);
               },
             ),
@@ -134,9 +131,15 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: AppDarkBackground,
         title: const Text("Delete Chat", style: TextStyle(color: Colors.white)),
-        content: Text("Delete conversation with ${chat.name}?", style: const TextStyle(color: Colors.white70)),
+        content: Text(
+          "Delete conversation with ${chat.name}?", 
+          style: const TextStyle(color: Colors.white70)
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
+          TextButton(
+            onPressed: () => Navigator.pop(context), 
+            child: const Text("Cancel")
+          ),
           TextButton(
             onPressed: () {
               context.read<ChatService>().deleteChat(chat.id);
@@ -149,14 +152,42 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  List<ChatModel> _getSortedChats(List<ChatModel> chats) {
+    // Separate favorites and regular chats
+    final favorites = chats.where((c) => c.isFavorite).toList();
+    final regular = chats.where((c) => !c.isFavorite).toList();
+
+    // Sort each group by updatedAt (most recent first)
+    favorites.sort((a, b) {
+      if (a.updatedAt == null && b.updatedAt == null) return 0;
+      if (a.updatedAt == null) return 1;
+      if (b.updatedAt == null) return -1;
+      return b.updatedAt!.compareTo(a.updatedAt!);
+    });
+
+    regular.sort((a, b) {
+      if (a.updatedAt == null && b.updatedAt == null) return 0;
+      if (a.updatedAt == null) return 1;
+      if (b.updatedAt == null) return -1;
+      return b.updatedAt!.compareTo(a.updatedAt!);
+    });
+
+    // Return favorites first, then regular chats
+    return [...favorites, ...regular];
+  }
+
   @override
   Widget build(BuildContext context) {
     final allServiceChats = context.watch<ChatService>().chats;
     final archivedCount = allServiceChats.where((c) => c.isArchived).length;
     
-    final displayChats = _searchController.text.isEmpty 
+    // Get active chats (non-archived)
+    final activeChats = _searchController.text.isEmpty 
         ? allServiceChats.where((c) => !c.isArchived).toList() 
         : _filteredChats;
+
+    // Sort chats: favorites first, then by most recent
+    final displayChats = _getSortedChats(activeChats);
 
     return Scaffold(
       backgroundColor: AppDarkBackground,
@@ -170,65 +201,124 @@ class _HomeScreenState extends State<HomeScreen> {
                 text: 'Create a group', 
                 icon: Icons.group_add_outlined, 
                 color: AppPrimaryColor, 
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const NewGroupScreen()))
+                onPressed: () => Navigator.push(
+                  context, 
+                  MaterialPageRoute(builder: (context) => const NewGroupScreen())
+                )
               ),
               const SizedBox(height: 15),
               CustomSearchBar(
                 controller: _searchController, 
-                onChanged: _onSearchChanged
+                onChanged: _onSearchChanged,
+                hintText: 'Search chats...',
               ),
               const SizedBox(height: 30),
               SectionHeader(title: 'Chats'),
               const SizedBox(height: 20),
               Expanded(
                 child: _isLoading 
-                  ? const Center(child: CircularProgressIndicator(color: AppPrimaryColor))
+                  ? const Center(
+                      child: CircularProgressIndicator(color: AppPrimaryColor)
+                    )
                   : RefreshIndicator(
                       onRefresh: _loadChats,
-                      child: CustomScrollView(
-                        slivers: [
-                          if (archivedCount > 0 && _searchController.text.isEmpty)
-                            SliverToBoxAdapter(
-                              child: ListTile(
-                                leading: const Icon(Icons.archive_outlined, color: Colors.grey),
-                                title: const Text('Archived', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                                trailing: Text('$archivedCount', style: const TextStyle(color: AppPrimaryColor)),
-                                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => ArchivedChatsScreen())),
-                              ),
-                            ),
-                          SliverList(
-                            delegate: SliverChildBuilderDelegate(
-                              (context, index) => Padding(
-                                padding: const EdgeInsets.only(bottom: 12.0),
-                                child: ChatTile(
-                                  chat: displayChats[index],
-                                  onTap: () async {
-                                    await router.push('/home/chat/${displayChats[index].id}');
-                                    _loadChats();
-                                  },
-                                  onLongPress: () => _showChatOptions(context, displayChats[index]),
+                      color: AppPrimaryColor,
+                      child: displayChats.isEmpty && archivedCount == 0
+                        ? _buildEmptyState()
+                        : CustomScrollView(
+                            slivers: [
+                              // Archived chats button
+                              if (archivedCount > 0 && _searchController.text.isEmpty)
+                                SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 12.0),
+                                    child: ListTile(
+                                      leading: const Icon(
+                                        Icons.archive_outlined, 
+                                        color: Colors.grey
+                                      ),
+                                      title: const Text(
+                                        'Archived', 
+                                        style: TextStyle(
+                                          color: Colors.white, 
+                                          fontWeight: FontWeight.bold
+                                        )
+                                      ),
+                                      trailing: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12, 
+                                          vertical: 6
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppPrimaryColor.withOpacity(0.2),
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        child: Text(
+                                          '$archivedCount', 
+                                          style: const TextStyle(
+                                            color: AppPrimaryColor,
+                                            fontWeight: FontWeight.bold,
+                                          )
+                                        ),
+                                      ),
+                                      onTap: () => Navigator.push(
+                                        context, 
+                                        MaterialPageRoute(
+                                          builder: (context) => ArchivedChatsScreen()
+                                        )
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                              childCount: displayChats.length,
-                            ),
+                              
+                              // Chat list
+                              if (displayChats.isEmpty && _searchController.text.isNotEmpty)
+                                SliverToBoxAdapter(
+                                  child: Center(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(40.0),
+                                      child: Column(
+                                        children: [
+                                          Icon(
+                                            Icons.search_off, 
+                                            size: 64, 
+                                            color: Colors.white.withOpacity(0.3)
+                                          ),
+                                          const SizedBox(height: 16),
+                                          Text(
+                                            'No chats found',
+                                            style: TextStyle(
+                                              color: Colors.white.withOpacity(0.5),
+                                              fontSize: 16,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else
+                                SliverList(
+                                  delegate: SliverChildBuilderDelegate(
+                                    (context, index) {
+                                      final chat = displayChats[index];
+                                      return Padding(
+                                        padding: const EdgeInsets.only(bottom: 12.0),
+                                        child: ChatTile(
+                                          chat: chat,
+                                          onTap: () async {
+                                            await context.push('/home/chat/${chat.id}');
+                                            _loadChats();
+                                          },
+                                          onLongPress: () => _showChatOptions(context, chat),
+                                        ),
+                                      );
+                                    },
+                                    childCount: displayChats.length,
+                                  ),
+                                ),
+                            ],
                           ),
-                          if (_matchedUser != null) ...[
-                            const SliverToBoxAdapter(child: SizedBox(height: 30)),
-                            SliverToBoxAdapter(child: SectionHeader(title: 'Users')),
-                            const SliverToBoxAdapter(child: SizedBox(height: 20)),
-                            SliverToBoxAdapter(
-                              child: UserSearchTile(
-                                username: _matchedUser['name'], 
-                                onTap: () async {
-                                  final chatId = await _homepageService.getOrCreateChat(_matchedUser['id']);
-                                  router.push('/home/chat/$chatId');
-                                  _loadChats();
-                                },
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
                     ),
               ),
             ],
@@ -236,5 +326,46 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildEmptyState() {
+    return ListView(
+      children: [
+        const SizedBox(height: 60),
+        Icon(
+          Icons.chat_bubble_outline, 
+          size: 80, 
+          color: Colors.white.withOpacity(0.3)
+        ),
+        const SizedBox(height: 24),
+        Text(
+          'No chats yet',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Colors.white.withOpacity(0.7),
+            fontSize: 20,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 40.0),
+          child: Text(
+            'Start a conversation by creating a group or connecting with friends',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.4),
+              fontSize: 14,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 }

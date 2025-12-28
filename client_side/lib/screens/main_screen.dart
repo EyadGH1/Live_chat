@@ -19,6 +19,7 @@ class MainScreen extends StatelessWidget {
         },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.chat), label: 'Chats'),
+          NavigationDestination(icon: Icon(Icons.contacts), label: 'Contacts'),
           NavigationDestination(icon: Icon(Icons.settings), label: 'Settings'),
         ],
       ),
