@@ -1,10 +1,27 @@
 import express from 'express';
-import { createUser, loginUser, searchUserByExactUsername } from '../controllers/userController.js';
+import { 
+  createUser, 
+  loginUser, 
+  searchUserByExactUsername, 
+  verifyEmail,               
+  resendVerificationEmail,    
+  forgotPassword,            
+  resetPassword              
+} from '../controllers/userController.js';
 
 const router = express.Router();
 
+// --- Registration & Verification ---
 router.post('/create', createUser);
+router.get('/verify-email', verifyEmail);
+router.post('/resend-verification', resendVerificationEmail);
+
+// --- Password Management ---
+router.post('/forgot-password', forgotPassword);
+router.post('/reset-password/:token', resetPassword);
+
+// --- Authentication & Discovery ---
 router.post('/login', loginUser);
-router.get('/search', searchUserByExactUsername);
+router.get('/search', searchUserByExactUsername); // Restored search functionality
 
 export default router;
