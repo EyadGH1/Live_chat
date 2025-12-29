@@ -1,17 +1,22 @@
 import { Message } from "./models/Message.js";
 import { Chat } from "./models/Chat.js";
 
+const roomDrafts = {};
+const onlineUsers = new Set();
+
 export const initializeSocket = (io) => {
     io.on('connection', (socket) => {
         console.log(`User connected: ${socket.id}`);
 
         const userId = socket.handshake.query.userId;
         if (userId) {
+            onlineUsers.add(userId);
             socket.join(userId);
             console.log(`User ${userId} joined personal room`);
+            broadcastStatus(io, userId, true);
         }
 
-        socket.on('join_room', (roomName) => {
+        socket.on('join_room', async (roomName) => {
             for (const room of socket.rooms) {
                 if (room !== socket.id && room !== userId) {
                     socket.leave(room);
@@ -21,6 +26,20 @@ export const initializeSocket = (io) => {
 
             socket.join(roomName);
             console.log(`User ${socket.id} joined room: ${roomName}`);
+            
+            if (roomDrafts[roomName]) {
+                socket.emit('initial_typing_state', roomDrafts[roomName]);
+            }
+
+            const chat = await Chat.findById(roomName).lean();
+            if (chat) {
+                const presence = {};
+                chat.members.forEach(m => {
+                    presence[m.toString()] = onlineUsers.has(m.toString());
+                });
+                socket.emit('room_presence', presence);
+            }
+
             socket.emit('room_joined', roomName);
         });
 
@@ -30,31 +49,26 @@ export const initializeSocket = (io) => {
 
                 const chat = await Chat.findById(chatId);
                 const recipient = chat.members.find(m => m.toString() !== senderId);
-                const isRecipientOnline = recipient ? io.sockets.adapter.rooms.has(recipient.toString()) : false;
+                const isRecipientOnline = recipient ? onlineUsers.has(recipient.toString()) : false;
                 const initialStatus = isRecipientOnline ? 'delivered' : 'sent';
 
-                // 1. Create and Save the Message
                 const newMessage = new Message({
-                    chat: chatId,    // Links to Chat Schema
-                    sender: senderId, // Links to User Schema
+                    chat: chatId,
+                    sender: senderId,
                     text: text,
                     status: initialStatus,
                     createdAt: new Date()
                 });
 
                 const savedMessage = await newMessage.save();
-                console.log("Message saved to DB:", savedMessage._id);
 
-                // 2. Update the Chat document with the lastMessage ID
                 const updatedChat = await Chat.findByIdAndUpdate(
                     chatId,
                     { lastMessage: savedMessage._id },
-                    { new: true } // Returns the updated document
+                    { new: true }
                 ).populate('members');
 
                 if (updatedChat) {
-                    console.log("Chat updated with lastMessage");
-
                     const payload = {
                         _id: savedMessage._id,
                         chatId: chatId,
@@ -69,7 +83,6 @@ export const initializeSocket = (io) => {
                     });
                 }
 
-                // Broadcast to the room
                 io.to(chatId).emit('receive_message', {
                     _id: savedMessage._id,
                     chatId: chatId,
@@ -84,19 +97,26 @@ export const initializeSocket = (io) => {
             }
         });
 
-    // A simple in-memory cache to prevent redundant DB hits
     const activeTypers = new Set();
 
     socket.on('typing_update', async (data) => {
         const { room, sender, senderId, draft } = data;
         const typingKey = `${room}_${senderId}`;
-        // Broadcast the draft characters immediately to everyone in the room
+
+        if (!roomDrafts[room]) roomDrafts[room] = {};
+        
+        if (draft.length > 0) {
+            roomDrafts[room][senderId] = { sender, senderId, draft };
+        } else {
+            delete roomDrafts[room][senderId];
+        }
+
         socket.to(room).emit('current_draft', {
             sender,
             senderId,
             draft,
         });
-        // Only query DB and notify chat list if the "typing state" actually changed
+
         if (draft.length > 0 && !activeTypers.has(typingKey)) {
             activeTypers.add(typingKey);
             broadcastGlobalTyping(room, senderId, true);
@@ -139,7 +159,25 @@ async function broadcastGlobalTyping(room, senderId, isTyping) {
         });
 
         socket.on('disconnect', () => {
+            if (userId) {
+                onlineUsers.delete(userId);
+                broadcastStatus(io, userId, false);
+            }
             console.log(`User disconnected: ${socket.id}`);
         });
     });
 };
+
+async function broadcastStatus(io, userId, isOnline) {
+    const userChats = await Chat.find({ members: userId }).lean();
+    userChats.forEach(chat => {
+        chat.members.forEach(memberId => {
+            if (memberId.toString() !== userId) {
+                io.to(memberId.toString()).emit('user_status_update', {
+                    userId,
+                    isOnline
+                });
+            }
+        });
+    });
+}

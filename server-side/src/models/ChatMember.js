@@ -28,7 +28,6 @@ const ChatMemberSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// One record per user per chat
 ChatMemberSchema.index({ chatId: 1, userId: 1 }, { unique: true });
 
 export const ChatMember = mongoose.model('ChatMember', ChatMemberSchema);

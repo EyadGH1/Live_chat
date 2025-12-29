@@ -112,6 +112,85 @@ class _ContactsScreenState extends State<ContactsScreen> {
     }
   }
 
+  void _showContactOptions(BuildContext context, ContactModel contact) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppDarkBackground,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20))
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(
+                contact.isFavorite ? Icons.star : Icons.star_border, 
+                color: Colors.yellow
+              ),
+              title: Text(
+                contact.isFavorite ? 'Remove Favorite' : 'Mark Favorite', 
+                style: const TextStyle(color: Colors.white)
+              ),
+              onTap: () async {
+                Navigator.pop(context);
+                try {
+                  await _contactService.updateContactStatus(
+                    contact.id, 
+                    {'isFavorite': !contact.isFavorite}
+                  );
+                  _loadContacts();
+                } catch (e) {
+                  _showSnackBar('Failed to update: $e', isError: true);
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: AppErrorColor),
+              title: const Text('Delete Contact', style: TextStyle(color: AppErrorColor)),
+              onTap: () {
+                Navigator.pop(context);
+                _confirmDelete(context, contact);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmDelete(BuildContext context, ContactModel contact) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppDarkBackground,
+        title: const Text("Delete Contact", style: TextStyle(color: Colors.white)),
+        content: Text(
+          "Are you sure you want to remove ${contact.contact.username} from your contacts?", 
+          style: const TextStyle(color: Colors.white70)
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context), 
+            child: const Text("Cancel")
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              try {
+                await _contactService.deleteContact(contact.id);
+                _loadContacts();
+              } catch (e) {
+                _showSnackBar('Failed to delete: $e', isError: true);
+              }
+            }, 
+            child: const Text("Delete", style: TextStyle(color: AppErrorColor))
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showSnackBar(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -332,6 +411,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        onLongPress: () => _showContactOptions(context, contact),
         leading: CircleAvatar(
           backgroundColor: AppPrimaryColor,
           child: Text(
@@ -342,12 +422,21 @@ class _ContactsScreenState extends State<ContactsScreen> {
             ),
           ),
         ),
-        title: Text(
-          contact.contact.username,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-          ),
+        title: Row(
+          children: [
+            Text(
+              contact.contact.username,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (contact.isFavorite)
+              const Padding(
+                padding: EdgeInsets.only(left: 6),
+                child: Icon(Icons.star, color: Colors.yellow, size: 16),
+              ),
+          ],
         ),
         subtitle: Text(
           contact.contact.email,

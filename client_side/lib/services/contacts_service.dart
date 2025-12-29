@@ -173,4 +173,34 @@ class ContactService {
       throw Exception('Connection error: $e');
     }
   }
+
+  Future<void> updateContactStatus(String contactId, Map<String, dynamic> data) async {
+    try {
+      final url = Uri.parse('${ApiConfig.baseUrl}/contacts/$contactId/status');
+      final response = await http.patch(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode(data),
+      );
+
+      if (response.statusCode != 200) {
+        throw Exception('Failed to update contact');
+      }
+    } catch (e) {
+      throw Exception('Connection error: $e');
+    }
+  }
+
+  Future<void> deleteContact(String contactId) async {
+    try {
+      final url = Uri.parse('${ApiConfig.baseUrl}/contacts/$contactId');
+      final response = await http.delete(url);
+
+      if (response.statusCode != 200) {
+        throw Exception('Failed to delete contact');
+      }
+    } catch (e) {
+      throw Exception('Connection error: $e');
+    }
+  }
 }

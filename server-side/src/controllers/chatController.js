@@ -134,37 +134,39 @@ export const getChatsByUserId = async (req, res) => {
       return res.status(200).json([]);
     }
 
-    const formattedChats = chatMembers.map(cm => {
-      const chat = cm.chatId;
+    const formattedChats = chatMembers
+      .filter(cm => cm.chatId != null)
+      .map(cm => {
+        const chat = cm.chatId;
 
-      return {
-        _id: chat._id,
-        isGroup: chat.isGroup,
+        return {
+          _id: chat._id,
+          isGroup: chat.isGroup,
 
-        // Per-user state (FROM ChatMember)
-        isFavorite: cm.isFavorite,
-        isArchived: cm.isArchived,
+          // Per-user state (FROM ChatMember)
+          isFavorite: cm.isFavorite,
+          isArchived: cm.isArchived,
 
-        // Chat-wide data
-        name: chat.isGroup
-          ? chat.name
-          : chat.members.find(m => m._id.toString() !== userId)?.username,
+          // Chat-wide data
+          name: chat.isGroup
+            ? chat.name
+            : chat.members.find(m => m._id.toString() !== userId)?.username,
 
-        joinCode: chat.joinCode,
-        members: chat.members,
+          joinCode: chat.joinCode,
+          members: chat.members,
 
-        lastMessage: chat.lastMessage
-          ? {
-              _id: chat.lastMessage._id,
-              text: chat.lastMessage.text,
-              sender: chat.lastMessage.sender?.username || 'System',
-              createdAt: chat.lastMessage.createdAt,
-            }
-          : null,
+          lastMessage: chat.lastMessage
+            ? {
+                _id: chat.lastMessage._id,
+                text: chat.lastMessage.text,
+                sender: chat.lastMessage.sender?.username || 'System',
+                createdAt: chat.lastMessage.createdAt,
+              }
+            : null,
 
-        updatedAt: chat.updatedAt,
-      };
-    });
+          updatedAt: chat.updatedAt,
+        };
+      });
 
     return res.status(200).json(formattedChats);
   } catch (err) {
@@ -173,13 +175,18 @@ export const getChatsByUserId = async (req, res) => {
   }
 };
 
-
 export const updateChatStatus = async (req, res) => {
   try {
     const { chatId } = req.params;
-    const update = req.body;
-    const updatedChat = await Chat.findByIdAndUpdate(chatId, update, { new: true });
-    res.status(200).json(updatedChat);
+    const { userId, ...updateData } = req.body;
+
+    const updatedMember = await ChatMember.findOneAndUpdate(
+      { chatId, userId },
+      updateData,
+      { new: true }
+    );
+
+    res.status(200).json(updatedMember);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -188,16 +195,12 @@ export const updateChatStatus = async (req, res) => {
 export const deleteChat = async (req, res) => {
   try {
     const { chatId } = req.params;
-    const chat = await Chat.findById(chatId);
-    if (!chat) return res.status(404).json({ error: "Chat not found" });
-
-    await User.updateMany(
-      { _id: { $in: chat.members } },
-      { $pull: { chats: chatId } }
-    );
-
+    
+    // Eliminamos el chat y limpiamos las referencias de los miembros
+    await ChatMember.deleteMany({ chatId });
     await Chat.findByIdAndDelete(chatId);
-    res.status(200).json({ message: "Chat deleted" });
+    
+    res.status(200).json({ message: "Chat deleted permanently" });
   } catch (err) {
     res.status(500).json({ error: "Failed to delete chat" });
   }

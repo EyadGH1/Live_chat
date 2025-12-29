@@ -1,8 +1,6 @@
 import mongoose from 'mongoose';
 import { User } from '../models/User.js';
 import { Contact } from '../models/Contact.js';
-import { ChatMember } from '../models/ChatMember.js';
-import { Chat } from '../models/Chat.js';
 
 export const sendContactRequest = async (req, res) => {
   try {
@@ -152,11 +150,41 @@ export const getContacts = async (req, res) => {
       status: 'accepted',
     })
       .populate('contactId', 'username email')
-      .sort({ updatedAt: -1 });
+      .sort({ isFavorite: -1, updatedAt: -1 });
 
     return res.json(contacts);
   } catch (err) {
     console.error(err);
     return res.status(500).json({ message: 'Server error' });
+  }
+};
+
+export const updateContactStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updateData = req.body;
+    const updated = await Contact.findByIdAndUpdate(id, updateData, { new: true });
+    res.json(updated);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+export const deleteContact = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const contact = await Contact.findById(id);
+    if (!contact) return res.status(404).json({ message: 'Contact not found' });
+
+    await Contact.deleteMany({
+      $or: [
+        { userId: contact.userId, contactId: contact.contactId },
+        { userId: contact.contactId, contactId: contact.userId }
+      ]
+    });
+
+    res.json({ message: 'Contact deleted' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 };

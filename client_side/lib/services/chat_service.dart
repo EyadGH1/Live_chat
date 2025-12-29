@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:namer_app/models/message.dart';
-import 'package:namer_app/models/user.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:http/http.dart' as http;
 import '../api_config.dart';
@@ -19,15 +18,12 @@ class ChatService extends ChangeNotifier {
   String? userName;
   String? activeChatId;
 
-  // Store multiple typing users
-  // Format: { "userId": { "name": "Andre", "draft": "Hello..." } }
   Map<String, Map<String, String>> typingUsers = {};
+  Map<String, bool> userPresence = {};
 
   bool isLoading = false;
   bool hasMore = true;
   final int _limit = 20;
-
-  // INITIALIZATION
 
   Future<void> init() async {
   final user = await _authService.getUser();
@@ -46,14 +42,11 @@ class ChatService extends ChangeNotifier {
 
     socket!.onConnect((_) => print('Connected to Socket Server'));
 
-    // Listen for incoming messages
     socket!.on('receive_message', (data) {
       final newMessage = MessageModel.fromJson(data);
 
       if (data['chatId'] == activeChatId) {
         messages.insert(0, newMessage);
-
-        // Remove from typing map because the message is now sent
         typingUsers.remove(newMessage.senderId);
 
         if (newMessage.senderId != userId) {
@@ -65,7 +58,6 @@ class ChatService extends ChangeNotifier {
       }
     });
 
-    // Global listener for chat list updates
     socket!.on('receive_message_global', (data) {
       final String incomingChatId = data['chatId'];
       final index = chats.indexWhere((c) => c.id == incomingChatId);
@@ -90,7 +82,6 @@ class ChatService extends ChangeNotifier {
       }
     });
 
-    // Listen for real-time draft updates from multiple users (Real-time Preview)
     socket!.on('current_draft', (data) {
       final String typingId = data['senderId'] ?? "";
       final String typingName = data['sender'] ?? "User";
@@ -109,7 +100,36 @@ class ChatService extends ChangeNotifier {
       Future.microtask(() => notifyListeners());
     });
 
-    // Global "User is typing" indicator (for Chat List)
+    socket!.on('initial_typing_state', (data) {
+      if (data is Map) {
+        data.forEach((userIdKey, typingData) {
+          if (userIdKey != userId && typingData is Map) {
+            typingUsers[userIdKey.toString()] = {
+              'name': typingData['sender']?.toString() ?? 'User',
+              'draft': typingData['draft']?.toString() ?? '',
+            };
+          }
+        });
+        Future.microtask(() => notifyListeners());
+      }
+    });
+
+    socket!.on('user_status_update', (data) {
+      final String uId = data['userId'];
+      final bool isOnline = data['isOnline'];
+      userPresence[uId] = isOnline;
+      notifyListeners();
+    });
+
+    socket!.on('room_presence', (data) {
+      if (data is Map) {
+        data.forEach((uId, isOnline) {
+          userPresence[uId.toString()] = isOnline;
+        });
+        notifyListeners();
+      }
+    });
+
     socket!.on('user_typing_global', (data) {
       final String incomingChatId = data['chatId'];
       final bool isTyping = data['isTyping'];
@@ -152,8 +172,6 @@ class ChatService extends ChangeNotifier {
     });
   }
 
-  // chat managment
-
   void setInitialChats(List<ChatModel> initialChats) {
     chats = initialChats;
     notifyListeners();
@@ -186,7 +204,10 @@ class ChatService extends ChangeNotifier {
     try {
       final response = await http.patch(
         Uri.parse('${ApiConfig.baseUrl}/chats/$chatId/status'),
-        body: jsonEncode(data),
+        body: jsonEncode({
+          ...data,
+          'userId': userId,
+        }),
         headers: {'Content-Type': 'application/json'},
       );
 
@@ -214,21 +235,6 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteChat(String chatId) async {
-    try {
-      final response =
-          await http.delete(Uri.parse('${ApiConfig.baseUrl}/chats/$chatId'));
-      if (response.statusCode == 200) {
-        chats.removeWhere((c) => c.id == chatId);
-        notifyListeners();
-      }
-    } catch (e) {
-      print("Error deleting chat: $e");
-    }
-  }
-
-  // Messages management
-
   Future<void> fetchMessages(String chatId, {bool isLoadMore = false}) async {
     if (isLoading || (!hasMore && isLoadMore)) return;
 
@@ -236,8 +242,7 @@ class ChatService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      String url =
-          '${ApiConfig.baseUrl}/messages/paginated/$chatId?limit=$_limit';
+      String url = '${ApiConfig.baseUrl}/messages/paginated/$chatId?limit=$_limit';
 
       if (isLoadMore && messages.isNotEmpty) {
         final lastTimestamp = messages.last.rawTimestamp;
@@ -265,6 +270,20 @@ class ChatService extends ChangeNotifier {
     } finally {
       isLoading = false;
       Future.microtask(() => notifyListeners());
+    }
+  }
+
+  Future<void> deleteChat(String chatId) async {
+    try {
+      final response = await http.delete(
+        Uri.parse('${ApiConfig.baseUrl}/chats/$chatId'),
+      );
+      if (response.statusCode == 200) {
+        chats.removeWhere((c) => c.id == chatId);
+        notifyListeners();
+      }
+    } catch (e) {
+      print("Error deleting chat: $e");
     }
   }
 
@@ -297,7 +316,6 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  // real time updates
   Timer? _typingTimer;
   void sendTypingUpdate(String chatId, String text) {
     if (_typingTimer?.isActive ?? false) _typingTimer!.cancel();

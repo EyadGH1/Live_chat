@@ -3,7 +3,8 @@ import 'package:provider/provider.dart';
 import '../services/chat_service.dart';
 import '../theme/app_colors.dart';
 import '../helpers/chat_widgets.dart';
-import '../helpers/live_typing_panel.dart'; // Ensure this path is correct
+import '../helpers/live_typing_panel.dart'; 
+import '../models/chat.dart';
 
 class ChatScreen extends StatefulWidget {
   final String chatId;
@@ -32,7 +33,6 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _onScroll() {
-    // If we are close to the top of the list (since it's reversed)
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 20) {
       final service = Provider.of<ChatService>(context, listen: false);
@@ -62,7 +62,6 @@ class _ChatScreenState extends State<ChatScreen> {
     if (text.isNotEmpty) {
       chatService.sendMessage(widget.chatId, text);
       _messageController.clear();
-      // Reset typing state immediately upon sending
       chatService.sendTypingUpdate(widget.chatId, "");
 
       if (_scrollController.hasClients) {
@@ -107,17 +106,32 @@ class _ChatScreenState extends State<ChatScreen> {
     final messages = chatService.messages;
     final String myId = chatService.userId ?? '';
 
+    final chat = chatService.chats.firstWhere(
+      (c) => c.id == widget.chatId,
+      orElse: () {
+        
+        final currentMessages = chatService.messages;
+        return ChatModel(
+          id: widget.chatId,
+          name: chatService.userName ?? 'Chat',
+          isGroup: false,
+          members: [],
+          isFavorite: false,
+          isArchived: false,
+        );
+      },
+    );
+
     return Scaffold(
       backgroundColor: AppDarkBackground,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: AppDarkBackground,
+        backgroundColor: Colors.grey[900],
         iconTheme: const IconThemeData(color: Colors.white),
-        title: _ChatAppBarTitle(isConnected: isConnected),
+        title: _ChatAppBarTitle(isConnected: isConnected, chat: chat),
       ),
       body: Column(
         children: [
-          //Main Messages List
           Expanded(
             child: ListView.builder(
               controller: _scrollController,
@@ -145,12 +159,7 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
           ),
-
-          // Real-time Multi-user Typing Panel
-          // This only appears when chatService.typingUsers is not empty
           LiveTypingPanel(typingUsers: chatService.typingUsers),
-
-          //Input Bar
           _ChatInputBar(
             controller: _messageController,
             onChanged: (text) =>
@@ -165,32 +174,62 @@ class _ChatScreenState extends State<ChatScreen> {
 
 class _ChatAppBarTitle extends StatelessWidget {
   final bool isConnected;
-  const _ChatAppBarTitle({required this.isConnected});
+  final ChatModel chat;
+  const _ChatAppBarTitle({required this.isConnected, required this.chat});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final chatService = context.watch<ChatService>();
+    final partner = chat.getChatPartner(chatService.userId ?? '');
+    
+    final bool isPartnerOnline = partner != null && (chatService.userPresence[partner.id] ?? false);
+    final bool isConnecting = !isConnected;
+
+    String statusText = isConnecting ? 'Connecting...' : (isPartnerOnline ? 'Online' : 'Offline');
+    Color statusColor = isConnecting ? AppErrorColor : (isPartnerOnline ? AppSuccessColor : Colors.grey);
+
+    return Row(
       children: [
-        const Text('Chat', style: TextStyle(color: Colors.white, fontSize: 18)),
-        Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isConnected ? AppSuccessColor : AppErrorColor,
-              ),
+        CircleAvatar(
+          radius: 18,
+          backgroundColor: AppPrimaryColor,
+          child: Text(
+            chat.name.isNotEmpty ? chat.name[0].toUpperCase() : '?',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
             ),
-            const SizedBox(width: 6),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Text(
-              isConnected ? 'Online' : 'Connecting...',
-              style: TextStyle(
-                color: isConnected ? AppSuccessColor : AppErrorColor,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
+              chat.name,
+              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            Row(
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: statusColor,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  statusText,
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -212,8 +251,7 @@ class _ChatInputBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(
-          12, 8, 12, 20), // Added bottom padding for safe area
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
       color: Colors.grey[900],
       child: Row(
         children: [

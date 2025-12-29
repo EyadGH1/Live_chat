@@ -6,6 +6,7 @@ class ContactModel {
   final User contact;
   final String status; // 'pending', 'accepted', 'blocked'
   final String requesterId;
+  final bool isFavorite;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -15,6 +16,7 @@ class ContactModel {
     required this.contact,
     required this.status,
     required this.requesterId,
+    this.isFavorite = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -30,6 +32,7 @@ class ContactModel {
       ),
       status: json['status']?.toString() ?? 'pending',
       requesterId: json['requester']?.toString() ?? '',
+      isFavorite: json['isFavorite'] ?? false,
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'])
           : DateTime.now(),
@@ -46,6 +49,7 @@ class ContactModel {
       'contactId': contact.toJson(),
       'status': status,
       'requester': requesterId,
+      'isFavorite': isFavorite,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -68,6 +72,7 @@ class ContactModel {
     User? contact,
     String? status,
     String? requesterId,
+    bool? isFavorite,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -77,6 +82,7 @@ class ContactModel {
       contact: contact ?? this.contact,
       status: status ?? this.status,
       requesterId: requesterId ?? this.requesterId,
+      isFavorite: isFavorite ?? this.isFavorite,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
