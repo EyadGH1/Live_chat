@@ -178,7 +178,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
             onPressed: () async {
               Navigator.pop(context);
               try {
-                await _contactService.deleteContact(contact.id);
+                await _contactService.deleteContact(contact.contact.id);
                 _loadContacts();
               } catch (e) {
                 _showSnackBar('Failed to delete: $e', isError: true);
@@ -374,26 +374,41 @@ class _ContactsScreenState extends State<ContactsScreen> {
               
               // Contacts list
               Expanded(
-                child: _isLoading
-                    ? const Center(
-                        child: CircularProgressIndicator(color: AppPrimaryColor),
-                      )
-                    : _filteredContacts.isEmpty
-                        ? _buildEmptyState()
-                        : RefreshIndicator(
-                            onRefresh: () async {
-                              await _loadContacts();
-                              await _loadPendingCount();
-                            },
-                            color: AppPrimaryColor,
-                            child: ListView.builder(
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    await _loadContacts();
+                    await _loadPendingCount();
+                  },
+                  color: AppPrimaryColor,
+                  child: _isLoading
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: const [
+                            SizedBox(height: 200),
+                            Center(
+                              child: CircularProgressIndicator(
+                                color: AppPrimaryColor,
+                              ),
+                            ),
+                          ],
+                        )
+                      : _filteredContacts.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: [
+                                const SizedBox(height: 200),
+                                _buildEmptyState(),
+                              ],
+                            )
+                          : ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
                               itemCount: _filteredContacts.length,
                               itemBuilder: (context, index) {
                                 final contact = _filteredContacts[index];
                                 return _buildContactTile(contact);
                               },
                             ),
-                          ),
+                ),
               ),
             ],
           ),

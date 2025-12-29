@@ -193,8 +193,17 @@ class ContactService {
 
   Future<void> deleteContact(String contactId) async {
     try {
+      final user = await _authService.getUser();
+      if (user == null) throw Exception('User session not found');
+
       final url = Uri.parse('${ApiConfig.baseUrl}/contacts/$contactId');
-      final response = await http.delete(url);
+      final response = await http.delete(
+        url,
+        body: jsonEncode({
+          "userId": user.id
+        }),
+        headers: {'Content-Type': 'application/json'},
+      );
 
       if (response.statusCode != 200) {
         throw Exception('Failed to delete contact');

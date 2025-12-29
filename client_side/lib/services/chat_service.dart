@@ -277,6 +277,10 @@ class ChatService extends ChangeNotifier {
     try {
       final response = await http.delete(
         Uri.parse('${ApiConfig.baseUrl}/chats/$chatId'),
+        body: jsonEncode({
+          "userId": userId
+        }),
+        headers: {'Content-Type': 'application/json'},
       );
       if (response.statusCode == 200) {
         chats.removeWhere((c) => c.id == chatId);

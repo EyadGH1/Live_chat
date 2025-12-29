@@ -1,16 +1,5 @@
 import { Message } from "../models/Message.js";
 
-// GET all messages for a specific chat
-export const getAllMessages = async (req, res) => {
-    try {
-        const { chatId } = req.params;
-        const messages = await Message.find({ chat: chatId }).sort({ createdAt: -1 });
-        res.status(200).json(messages);
-    } catch (error) {
-        res.status(500).json({ error: "Failed to load messages" });
-    }
-};
-
 export const getMessagesPaginated = async (req, res) => {
     try {
         const { chatId } = req.params;

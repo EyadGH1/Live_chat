@@ -175,6 +175,7 @@ export const getChatsByUserId = async (req, res) => {
   }
 };
 
+
 export const updateChatStatus = async (req, res) => {
   try {
     const { chatId } = req.params;
@@ -193,15 +194,47 @@ export const updateChatStatus = async (req, res) => {
 };
 
 export const deleteChat = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
   try {
-    const { chatId } = req.params;
+    const chatId = req.params.chatId;
+    const userId = req.body.userId;
+
+    const chatMember = await ChatMember.findOne({ chatId, userId }).session(session);
     
-    // Eliminamos el chat y limpiamos las referencias de los miembros
-    await ChatMember.deleteMany({ chatId });
-    await Chat.findByIdAndDelete(chatId);
-    
-    res.status(200).json({ message: "Chat deleted permanently" });
+    if (!chatMember) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(404).json({ error: "Chat not found" });
+    }
+
+    await ChatMember.deleteOne({ chatId, userId }).session(session);
+
+    // Check if there are any remaining ChatMembers for this chat
+    const remainingMembers = await ChatMember.countDocuments({ chatId }).session(session);
+
+    // If no members left, delete the entire chat and messages
+    if (remainingMembers === 0) {
+      await Message.deleteMany({chat: chatId}).session(session);
+      await Chat.findByIdAndDelete(chatId).session(session);  
+      await session.commitTransaction();
+      session.endSession();
+      return res.status(200).json({ 
+        message: "Chat deleted permanently" 
+      });
+    }
+
+    await session.commitTransaction();
+    session.endSession();
+    return res.status(200).json({ 
+      message: "Chat removed from your list" 
+    });
+
   } catch (err) {
+    await session.abortTransaction();
+    session.endSession();
+    console.error(err);
     res.status(500).json({ error: "Failed to delete chat" });
   }
 };

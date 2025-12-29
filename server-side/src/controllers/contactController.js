@@ -172,15 +172,21 @@ export const updateContactStatus = async (req, res) => {
 
 export const deleteContact = async (req, res) => {
   try {
-    const { id } = req.params;
-    const contact = await Contact.findById(id);
-    if (!contact) return res.status(404).json({ message: 'Contact not found' });
+    const contactId = req.params.contactId;
+    const userId = req.body.userId;
 
-    await Contact.deleteMany({
-      $or: [
-        { userId: contact.userId, contactId: contact.contactId },
-        { userId: contact.contactId, contactId: contact.userId }
-      ]
+    const contact = await Contact.findOne({
+      userId,
+      contactId
+    });
+
+    if (!contact) {
+      return res.status(404).json({ message: 'Contact not found' });
+    }
+
+    await Contact.deleteOne({
+      userId: userId,
+      contactId: contactId,
     });
 
     res.json({ message: 'Contact deleted' });

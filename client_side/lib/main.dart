@@ -8,7 +8,7 @@ void main() async {
   // Required to ensure Flutter is ready before calling async services
   WidgetsFlutterBinding.ensureInitialized();
 
-  await AuthService().clearUserData();
+  //await AuthService().clearUserData();
 
   final chatService = ChatService();
   

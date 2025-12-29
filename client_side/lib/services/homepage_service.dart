@@ -36,39 +36,6 @@ class HomepageService {
     }
   }
 
-  /// 2. EXACT USER SEARCH 
-  Future<dynamic> searchUserExact(String username) async {
-    try {
-      final url = Uri.parse('${ApiConfig.baseUrl}/users/search?username=$username');
-      final response = await http.get(url);
-
-      if (response.statusCode == 200) {
-        return jsonDecode(response.body);
-      } 
-      return null; 
-    } catch (e) {
-      print("Search service error: $e");
-      return null;
-    }
-  }
-
-  /// 3. GLOBAL SEARCH (Discovery)
-  Future<List<dynamic>> searchGlobal(String query, String currentUserId) async {
-    try {
-      final url = Uri.parse(
-          '${ApiConfig.baseUrl}/chats/search?query=$query&currentUserId=$currentUserId');
-      final response = await http.get(url);
-
-      if (response.statusCode == 200) {
-        return jsonDecode(response.body);
-      } else {
-        throw Exception('Search failed');
-      }
-    } catch (e) {
-      throw Exception('Search error: $e');
-    }
-  }
-
   /// 5. JOIN GROUP
   Future<void> joinGroup(String joinCode) async {
     try {
