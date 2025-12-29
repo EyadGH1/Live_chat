@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:namer_app/models/message.dart';
-import 'package:namer_app/models/user.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:http/http.dart' as http;
 import '../api_config.dart';
@@ -278,6 +277,10 @@ class ChatService extends ChangeNotifier {
     try {
       final response = await http.delete(
         Uri.parse('${ApiConfig.baseUrl}/chats/$chatId'),
+        body: jsonEncode({
+          "userId": userId
+        }),
+        headers: {'Content-Type': 'application/json'},
       );
       if (response.statusCode == 200) {
         chats.removeWhere((c) => c.id == chatId);

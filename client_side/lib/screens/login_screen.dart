@@ -54,11 +54,7 @@ class LoginScreenState extends State<LoginScreen> {
         final data = jsonDecode(response.body);
         print("Login Success: $data");
 
-<<<<<<< HEAD
         final user = User.fromJson(data['user']);
-=======
-        final user = User.fromJson(data);
->>>>>>> cca361d (new schemas, contacts screen and request based chat creation)
 
         await AuthService().saveUser(user);
 

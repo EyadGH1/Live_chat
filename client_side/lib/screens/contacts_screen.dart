@@ -112,7 +112,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
     }
   }
 
-<<<<<<< HEAD
   void _showContactOptions(BuildContext context, ContactModel contact) {
     showModalBottomSheet(
       context: context,
@@ -179,7 +178,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
             onPressed: () async {
               Navigator.pop(context);
               try {
-                await _contactService.deleteContact(contact.id);
+                await _contactService.deleteContact(contact.contact.id);
                 _loadContacts();
               } catch (e) {
                 _showSnackBar('Failed to delete: $e', isError: true);
@@ -192,8 +191,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
     );
   }
 
-=======
->>>>>>> cca361d (new schemas, contacts screen and request based chat creation)
   void _showSnackBar(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -377,26 +374,41 @@ class _ContactsScreenState extends State<ContactsScreen> {
               
               // Contacts list
               Expanded(
-                child: _isLoading
-                    ? const Center(
-                        child: CircularProgressIndicator(color: AppPrimaryColor),
-                      )
-                    : _filteredContacts.isEmpty
-                        ? _buildEmptyState()
-                        : RefreshIndicator(
-                            onRefresh: () async {
-                              await _loadContacts();
-                              await _loadPendingCount();
-                            },
-                            color: AppPrimaryColor,
-                            child: ListView.builder(
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    await _loadContacts();
+                    await _loadPendingCount();
+                  },
+                  color: AppPrimaryColor,
+                  child: _isLoading
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: const [
+                            SizedBox(height: 200),
+                            Center(
+                              child: CircularProgressIndicator(
+                                color: AppPrimaryColor,
+                              ),
+                            ),
+                          ],
+                        )
+                      : _filteredContacts.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: [
+                                const SizedBox(height: 200),
+                                _buildEmptyState(),
+                              ],
+                            )
+                          : ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
                               itemCount: _filteredContacts.length,
                               itemBuilder: (context, index) {
                                 final contact = _filteredContacts[index];
                                 return _buildContactTile(contact);
                               },
                             ),
-                          ),
+                ),
               ),
             ],
           ),
@@ -414,10 +426,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-<<<<<<< HEAD
         onLongPress: () => _showContactOptions(context, contact),
-=======
->>>>>>> cca361d (new schemas, contacts screen and request based chat creation)
         leading: CircleAvatar(
           backgroundColor: AppPrimaryColor,
           child: Text(
@@ -428,7 +437,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
             ),
           ),
         ),
-<<<<<<< HEAD
         title: Row(
           children: [
             Text(
@@ -444,14 +452,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
                 child: Icon(Icons.star, color: Colors.yellow, size: 16),
               ),
           ],
-=======
-        title: Text(
-          contact.contact.username,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-          ),
->>>>>>> cca361d (new schemas, contacts screen and request based chat creation)
         ),
         subtitle: Text(
           contact.contact.email,

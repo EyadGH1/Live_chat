@@ -6,10 +6,7 @@ class ContactModel {
   final User contact;
   final String status; // 'pending', 'accepted', 'blocked'
   final String requesterId;
-<<<<<<< HEAD
   final bool isFavorite;
-=======
->>>>>>> cca361d (new schemas, contacts screen and request based chat creation)
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -19,10 +16,7 @@ class ContactModel {
     required this.contact,
     required this.status,
     required this.requesterId,
-<<<<<<< HEAD
     this.isFavorite = false,
-=======
->>>>>>> cca361d (new schemas, contacts screen and request based chat creation)
     required this.createdAt,
     required this.updatedAt,
   });
@@ -38,10 +32,7 @@ class ContactModel {
       ),
       status: json['status']?.toString() ?? 'pending',
       requesterId: json['requester']?.toString() ?? '',
-<<<<<<< HEAD
       isFavorite: json['isFavorite'] ?? false,
-=======
->>>>>>> cca361d (new schemas, contacts screen and request based chat creation)
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'])
           : DateTime.now(),
@@ -58,10 +49,7 @@ class ContactModel {
       'contactId': contact.toJson(),
       'status': status,
       'requester': requesterId,
-<<<<<<< HEAD
       'isFavorite': isFavorite,
-=======
->>>>>>> cca361d (new schemas, contacts screen and request based chat creation)
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -84,10 +72,7 @@ class ContactModel {
     User? contact,
     String? status,
     String? requesterId,
-<<<<<<< HEAD
     bool? isFavorite,
-=======
->>>>>>> cca361d (new schemas, contacts screen and request based chat creation)
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -97,10 +82,7 @@ class ContactModel {
       contact: contact ?? this.contact,
       status: status ?? this.status,
       requesterId: requesterId ?? this.requesterId,
-<<<<<<< HEAD
       isFavorite: isFavorite ?? this.isFavorite,
-=======
->>>>>>> cca361d (new schemas, contacts screen and request based chat creation)
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

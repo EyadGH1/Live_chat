@@ -173,7 +173,6 @@ class ContactService {
       throw Exception('Connection error: $e');
     }
   }
-<<<<<<< HEAD
 
   Future<void> updateContactStatus(String contactId, Map<String, dynamic> data) async {
     try {
@@ -194,8 +193,17 @@ class ContactService {
 
   Future<void> deleteContact(String contactId) async {
     try {
+      final user = await _authService.getUser();
+      if (user == null) throw Exception('User session not found');
+
       final url = Uri.parse('${ApiConfig.baseUrl}/contacts/$contactId');
-      final response = await http.delete(url);
+      final response = await http.delete(
+        url,
+        body: jsonEncode({
+          "userId": user.id
+        }),
+        headers: {'Content-Type': 'application/json'},
+      );
 
       if (response.statusCode != 200) {
         throw Exception('Failed to delete contact');
@@ -204,6 +212,4 @@ class ContactService {
       throw Exception('Connection error: $e');
     }
   }
-=======
->>>>>>> cca361d (new schemas, contacts screen and request based chat creation)
 }
