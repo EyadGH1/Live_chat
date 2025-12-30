@@ -3,6 +3,8 @@ import http from 'http';
 import { Server } from 'socket.io';
 import { connectDB } from './db.js';
 import { initializeSocket } from './socket.js';
+import userRoutes from './routes/userRoutes.js';
+import messageRoutes from './routes/messageRoutes.js';
 import dotenv from 'dotenv';
 import cors from 'cors';      
 import morgan from 'morgan';  
@@ -17,21 +19,20 @@ dotenv.config();
 const app = express();
 const server = http.createServer(app);
 
+// Socket.io configuration for Flutter stability
 const io = new Server(server, {
   cors: {
-    // Dynamic origin handler to support Chrome, Emulators, and Physical Devices
     origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps/curl) or any origin (Chrome)
+      // Allows requests with no origin (mobile apps) or any origin (Chrome/Web)
       if (!origin || origin) {
         callback(null, true);
       } else {
         callback(new Error('Not allowed by CORS'));
       }
     },
-    methods: ["GET", "POST"],
+    methods: ["GET", "POST", "PUT"],
     credentials: true
   },
-  // Keeps connection stable across Flutter platforms
   transports: ['websocket', 'polling'] 
 });
 
@@ -41,13 +42,15 @@ connectDB();
 
 // MIDDLEWARE
 app.use(cors({
-  origin: true, // Dynamically allow any origin
+  origin: true, // Dynamically allows any origin for development ease
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], // Integrated all necessary methods
   credentials: true,
 }));
+
 app.use(morgan('dev')); 
 app.use(express.json());
 
-// Pass the io
+// Pass the io instance to the socket initializer
 initializeSocket(io);
 
 // ROUTES
@@ -58,9 +61,9 @@ app.use('/contacts', contactRoutes);
 
 const PORT = 3000;
 
-// mmake the server visable on all local networks
+// Binding to '0.0.0.0' so your physical phone can connect to the server
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Server listening on port ${PORT}`);
   console.log(`Access locally: http://localhost:${PORT}`);
-  console.log(`Access on network: http://YOUR_PC_IP:${PORT}`);
+  console.log(`Access on network: http://0.0.0.0:${PORT}`);
 });

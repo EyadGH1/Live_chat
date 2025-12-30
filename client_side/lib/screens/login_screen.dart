@@ -6,7 +6,6 @@ import 'package:namer_app/api_config.dart';
 import 'package:namer_app/models/user.dart';
 import 'package:namer_app/services/auth_service.dart';
 import 'package:namer_app/theme/app_colors.dart';
-import 'signup_screen.dart';
 import 'package:namer_app/helpers/logo.dart';
 import 'package:namer_app/helpers/InputField.dart';
 import 'package:namer_app/helpers/action_button.dart';
@@ -19,7 +18,6 @@ class LoginScreen extends StatefulWidget {
 }
 
 class LoginScreenState extends State<LoginScreen> {
-  //controllers
   final TextEditingController _identifierController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _isLoading = false;
@@ -50,9 +48,7 @@ class LoginScreenState extends State<LoginScreen> {
       );
 
       if (response.statusCode == 200) {
-        // success
         final data = jsonDecode(response.body);
-        print("Login Success: $data");
 
         final user = User.fromJson(data['user']);
 
@@ -67,7 +63,6 @@ class LoginScreenState extends State<LoginScreen> {
           context.go("/home");
         }
       } else {
-        // error
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -77,7 +72,6 @@ class LoginScreenState extends State<LoginScreen> {
         }
       }
     } catch (e) {
-      // network error
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Connection Error. Check server.')),
@@ -98,13 +92,9 @@ class LoginScreenState extends State<LoginScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const SizedBox(height: 50),
-
-            // LiveChat Logo and Text
             const LiveChatLogo(),
-
             const SizedBox(height: 60),
 
-            // Username/Email/Phone Input Field
             InputField(
               hintText: 'Username or Email', 
               icon: Icons.person_outline,
@@ -113,7 +103,6 @@ class LoginScreenState extends State<LoginScreen> {
 
             const SizedBox(height: 20),
 
-            // Password Input Field
             InputField(
               hintText: 'Password',
               icon: Icons.lock_outline,
@@ -121,36 +110,41 @@ class LoginScreenState extends State<LoginScreen> {
               isPassword: true,
             ),
 
-            // Forgot my password
-            const Align(
+            //Forgot Password
+            Align(
               alignment: Alignment.centerLeft,
-              child: _ForgotPasswordButton(),
+              child: TextButton(
+                onPressed: () => context.go('/forgot-password'),
+                child: const Text(
+                  'I forgot my password',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 14,
+                    decoration:
+                        TextDecoration.underline, // Added teammate's underline
+                  ),
+                ),
+              ),
             ),
 
             const SizedBox(height: 40),
 
-            // Login Button
             ActionButton(
               text: 'Login',
               icon: Icons.vpn_key_outlined,
               color: AppPrimaryColor,
-              onPressed: _handleLogin, //Connected Logic
-              isLoading: _isLoading, //Loading State
+              onPressed: _handleLogin,
+              isLoading: _isLoading,
             ),
 
             const SizedBox(height: 20),
 
-            // Sign Up Button
+            // Using GoRouter
             ActionButton(
               text: 'Sign up',
               color: AppPrimaryColor,
               isSecondary: true,
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const SignupPage()),
-                );
-              },
+              onPressed: () => context.push('/signup'),
             ),
           ],
         ),

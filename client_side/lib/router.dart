@@ -8,6 +8,10 @@ import 'package:namer_app/screens/home_screen.dart';
 import 'package:namer_app/screens/login_screen.dart';
 import 'package:namer_app/screens/main_screen.dart';
 import 'package:namer_app/screens/settings_screen.dart';
+import 'package:namer_app/verify_email_page.dart';
+import 'package:namer_app/screens/forgot_password_screen.dart';
+import 'package:namer_app/screens/reset_password_screen.dart';
+import 'package:namer_app/screens/signup_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorChatsKey = GlobalKey<NavigatorState>(debugLabel: 'home');
@@ -15,20 +19,25 @@ final _shellNavigatorContactsKey = GlobalKey<NavigatorState>(debugLabel: 'contac
 final _shellNavigatorSettingsKey = GlobalKey<NavigatorState>(debugLabel: 'settings');
 
 final router = GoRouter(
-  initialLocation: '/home',
+  initialLocation: '/home', // Redirect logic handles checking login state
   navigatorKey: _rootNavigatorKey,
+  errorBuilder: (context, state) => const LoginScreen(),
   redirect: (context, state) async {
     final authService = AuthService();
     final isLoggedIn = await authService.isLoggedIn();
-    final isOnLoginPage = state.matchedLocation == '/login';
 
-    // If not logged in and not on login page, redirect to login
-    if (!isLoggedIn && !isOnLoginPage) {
+    // Pages that don't require being logged in
+    final bool isAuthPage = state.matchedLocation == '/login' ||
+        state.matchedLocation == '/forgot-password' ||
+        state.matchedLocation == '/signup' ||
+        state.matchedLocation.startsWith('/reset-password/') ||
+        state.matchedLocation == '/verify-email';
+
+    if (!isLoggedIn && !isAuthPage) {
       return '/login';
     }
 
-    // If logged in and on login page, redirect to home
-    if (isLoggedIn && isOnLoginPage) {
+    if (isLoggedIn && isAuthPage) {
       return '/home';
     }
 
@@ -38,6 +47,25 @@ final router = GoRouter(
     GoRoute(
       path: '/login',
       builder: (context, state) => const LoginScreen(),
+    ),
+    GoRoute(
+      path: '/signup',
+      builder: (context, state) => const SignupPage(),
+    ),
+    GoRoute(
+      path: '/verify-email',
+      builder: (context, state) => const VerifyEmailPage(),
+    ),
+    GoRoute(
+      path: '/forgot-password',
+      builder: (context, state) => const ForgotPasswordScreen(),
+    ),
+    GoRoute(
+      path: '/reset-password/:token',
+      builder: (context, state) {
+        final token = state.pathParameters['token']!;
+        return ResetPasswordScreen(token: token);
+      },
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
