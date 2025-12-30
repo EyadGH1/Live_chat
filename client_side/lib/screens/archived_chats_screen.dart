@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:namer_app/helpers/home_widgets.dart'; 
+import 'package:go_router/go_router.dart';
+import 'package:namer_app/helpers/home_widgets.dart';
 import 'package:namer_app/services/chat_service.dart';
 import 'package:namer_app/models/chat.dart';
 import 'package:namer_app/theme/app_colors.dart';
-import 'package:namer_app/router.dart';
+import 'package:namer_app/helpers/chat_tile.dart';
 
 class ArchivedChatsScreen extends StatelessWidget {
   const ArchivedChatsScreen({super.key});
 
   void _showArchivedOptions(BuildContext context, ChatModel chat) {
+    final chatService = context.read<ChatService>();
     showModalBottomSheet(
       context: context,
       backgroundColor: AppDarkBackground,
@@ -22,13 +24,29 @@ class ArchivedChatsScreen extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.unarchive_outlined, color: Colors.blue),
-              title: const Text('Unarchive Chat', style: TextStyle(color: Colors.white)),
+              title: const Text('Unarchive Chat',
+                  style: TextStyle(color: Colors.white)),
               onTap: () {
-                context.read<ChatService>().updateChatStatus(chat.id, {'isArchived': false});
+                chatService.updateChatStatus(chat.id, {'isArchived': false});
                 Navigator.pop(context);
               },
             ),
-            const SizedBox(height: 20),
+            ListTile(
+              leading: Icon(
+                chat.isFavorite ? Icons.star : Icons.star_border,
+                color: Colors.yellow,
+              ),
+              title: Text(
+                chat.isFavorite ? 'Remove Favorite' : 'Mark Favorite',
+                style: const TextStyle(color: Colors.white),
+              ),
+              onTap: () {
+                chatService.updateChatStatus(
+                    chat.id, {'isFavorite': !chat.isFavorite});
+                Navigator.pop(context);
+              },
+            ),
+            const SizedBox(height: 10),
           ],
         ),
       ),
@@ -37,8 +55,11 @@ class ArchivedChatsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Get chat service reference
+    final chatService = context.watch<ChatService>();
 
-    final archivedChats = context.watch<ChatService>().chats.where((c) => c.isArchived).toList();
+    // Filter for archived chats
+    final archivedChats = chatService.chats.where((c) => c.isArchived).toList();
 
     return Scaffold(
       backgroundColor: AppDarkBackground,
@@ -58,7 +79,8 @@ class ArchivedChatsScreen extends StatelessWidget {
             Expanded(
               child: archivedChats.isEmpty
                   ? const Center(
-                      child: Text('Your archive is empty', style: TextStyle(color: Colors.grey)),
+                      child: Text('Your archive is empty',
+                          style: TextStyle(color: Colors.grey)),
                     )
                   : ListView.builder(
                       itemCount: archivedChats.length,
@@ -68,8 +90,23 @@ class ArchivedChatsScreen extends StatelessWidget {
                           padding: const EdgeInsets.only(bottom: 12.0),
                           child: ChatTile(
                             chat: chat,
-                            onTap: () => router.push('/home/chat/${chat.id}'),
-                            onLongPress: () => _showArchivedOptions(context, chat),
+                            onTap: () => context.push('/home/chat/${chat.id}'),
+                            onToggleFavorite: () =>
+                                chatService.updateChatStatus(
+                              chat.id,
+                              {'isFavorite': !chat.isFavorite},
+                            ),
+                            // In this screen, swipe to archive (Left) acts as Unarchive
+                            onToggleArchive: () => chatService.updateChatStatus(
+                              chat.id,
+                              {'isArchived': false},
+                            ),
+                            onDelete: () {
+                              // Add a delete confirmation here
+                            },
+                            onMore: () => _showArchivedOptions(context, chat),
+                            onLongPress: () =>
+                                _showArchivedOptions(context, chat),
                           ),
                         );
                       },

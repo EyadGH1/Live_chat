@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../services/chat_service.dart';
 import '../theme/app_colors.dart';
 import '../helpers/chat_widgets.dart';
-import '../helpers/live_typing_panel.dart'; 
+import '../helpers/live_typing_panel.dart';
 import '../models/chat.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -109,7 +109,6 @@ class _ChatScreenState extends State<ChatScreen> {
     final chat = chatService.chats.firstWhere(
       (c) => c.id == widget.chatId,
       orElse: () {
-        
         final currentMessages = chatService.messages;
         return ChatModel(
           id: widget.chatId,
@@ -181,12 +180,17 @@ class _ChatAppBarTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final chatService = context.watch<ChatService>();
     final partner = chat.getChatPartner(chatService.userId ?? '');
-    
-    final bool isPartnerOnline = partner != null && (chatService.userPresence[partner.id] ?? false);
+
+    final bool isPartnerOnline =
+        partner != null && (chatService.userPresence[partner.id] ?? false);
     final bool isConnecting = !isConnected;
 
-    String statusText = isConnecting ? 'Connecting...' : (isPartnerOnline ? 'Online' : 'Offline');
-    Color statusColor = isConnecting ? AppErrorColor : (isPartnerOnline ? AppSuccessColor : Colors.grey);
+    String statusText = isConnecting
+        ? 'Connecting...'
+        : (isPartnerOnline ? 'Online' : 'Offline');
+    Color statusColor = isConnecting
+        ? AppErrorColor
+        : (isPartnerOnline ? AppSuccessColor : Colors.grey);
 
     return Row(
       children: [
@@ -208,7 +212,10 @@ class _ChatAppBarTitle extends StatelessWidget {
           children: [
             Text(
               chat.name,
-              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold),
             ),
             Row(
               children: [

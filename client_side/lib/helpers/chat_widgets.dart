@@ -37,12 +37,14 @@ class MessageBubble extends StatelessWidget {
       child: GestureDetector(
         onLongPress: onLongPress,
         child: Column(
-          crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          crossAxisAlignment:
+              isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               padding: const EdgeInsets.all(12),
-              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+              constraints: BoxConstraints(
+                  maxWidth: MediaQuery.of(context).size.width * 0.75),
               decoration: BoxDecoration(
                 color: isMe ? AppPrimaryColor : Colors.grey[800],
                 borderRadius: BorderRadius.only(
@@ -54,15 +56,18 @@ class MessageBubble extends StatelessWidget {
               ),
               child: Text(
                 message,
-                style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.3),
+                style: const TextStyle(
+                    color: Colors.white, fontSize: 15, height: 1.3),
               ),
             ),
             Padding(
-              padding: EdgeInsets.only(left: isMe ? 0 : 20, right: isMe ? 20 : 0, bottom: 8),
+              padding: EdgeInsets.only(
+                  left: isMe ? 0 : 20, right: isMe ? 20 : 0, bottom: 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(time, style: const TextStyle(color: Colors.grey, fontSize: 10)),
+                  Text(time,
+                      style: const TextStyle(color: Colors.grey, fontSize: 10)),
                   if (isMe) ...[
                     const SizedBox(width: 4),
                     _buildStatusIcon(status),
@@ -81,7 +86,8 @@ class TypingIndicatorBubble extends StatelessWidget {
   final String draft;
   final String sender;
 
-  const TypingIndicatorBubble({super.key, required this.draft, required this.sender});
+  const TypingIndicatorBubble(
+      {super.key, required this.draft, required this.sender});
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +100,10 @@ class TypingIndicatorBubble extends StatelessWidget {
             padding: const EdgeInsets.only(left: 20, bottom: 4),
             child: Text(
               '$sender is typing...',
-              style: const TextStyle(color: Colors.grey, fontSize: 10, fontStyle: FontStyle.italic),
+              style: const TextStyle(
+                  color: Colors.grey,
+                  fontSize: 10,
+                  fontStyle: FontStyle.italic),
             ),
           ),
           Container(

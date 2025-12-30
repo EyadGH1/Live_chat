@@ -18,7 +18,8 @@ class _RequestsScreenState extends State<RequestsScreen> {
   List<ContactModel> _requests = [];
   String? _currentUserId;
   bool _isLoading = true;
-  final Set<String> _processingRequests = {}; // Track which requests are being processed
+  final Set<String> _processingRequests =
+      {}; // Track which requests are being processed
 
   @override
   void initState() {
@@ -31,7 +32,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
     try {
       final user = await _authService.getUser();
       final requests = await _contactService.getContactRequests();
-      
+
       if (mounted) {
         setState(() {
           _currentUserId = user?.id;
@@ -54,10 +55,10 @@ class _RequestsScreenState extends State<RequestsScreen> {
 
     try {
       await _contactService.acceptRequest(request.contact.id);
-      
+
       if (mounted) {
         _showSnackBar('Contact request accepted');
-        
+
         // Remove from list
         setState(() {
           _requests.removeWhere((r) => r.id == request.id);
@@ -79,10 +80,10 @@ class _RequestsScreenState extends State<RequestsScreen> {
 
     try {
       await _contactService.rejectRequest(request.contact.id);
-      
+
       if (mounted) {
         _showSnackBar('Contact request rejected');
-        
+
         // Remove from list
         setState(() {
           _requests.removeWhere((r) => r.id == request.id);
@@ -157,7 +158,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(12),  
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: AppPrimaryColor.withOpacity(0.3),
           width: 1,
@@ -208,15 +209,16 @@ class _RequestsScreenState extends State<RequestsScreen> {
               ),
             ],
           ),
-          
+
           const SizedBox(height: 16),
-          
+
           // Action buttons
           Row(
             children: [
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: isProcessing ? null : () => _acceptRequest(request),
+                  onPressed:
+                      isProcessing ? null : () => _acceptRequest(request),
                   icon: isProcessing
                       ? const SizedBox(
                           width: 16,
@@ -242,7 +244,8 @@ class _RequestsScreenState extends State<RequestsScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: isProcessing ? null : () => _rejectRequest(request),
+                  onPressed:
+                      isProcessing ? null : () => _rejectRequest(request),
                   icon: const Icon(Icons.close, size: 20),
                   label: const Text('Reject'),
                   style: ElevatedButton.styleFrom(

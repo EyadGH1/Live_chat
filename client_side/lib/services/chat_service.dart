@@ -18,19 +18,25 @@ class ChatService extends ChangeNotifier {
   String? userName;
   String? activeChatId;
 
+  // Track state for UI
   Map<String, Map<String, String>> typingUsers = {};
   Map<String, bool> userPresence = {};
+  String otherUserTyping = "";
+  String otherUserDraft = "";
 
   bool isLoading = false;
   bool hasMore = true;
   final int _limit = 20;
+  Timer? _typingTimer;
+
+  int get typingCount => typingUsers.length;
 
   Future<void> init() async {
-  final user = await _authService.getUser();
-  if (user != null) {
+    final user = await _authService.getUser();
+    if (user != null) {
       userId = user.id;
       userName = user.username;
-  }
+    }
 
     socket = IO.io(
         ApiConfig.baseUrl,
@@ -42,6 +48,8 @@ class ChatService extends ChangeNotifier {
 
     socket!.onConnect((_) => print('Connected to Socket Server'));
 
+    // --- Socket Listeners ---
+
     socket!.on('receive_message', (data) {
       final newMessage = MessageModel.fromJson(data);
       if (data['chatId'] == activeChatId) {
@@ -50,7 +58,7 @@ class ChatService extends ChangeNotifier {
           markAsSeen(data['chatId']);
         }
         messages = List.from(messages);
-        Future.microtask(() => notifyListeners());
+        notifyListeners();
       }
     });
 
@@ -66,20 +74,15 @@ class ChatService extends ChangeNotifier {
           status: data['status'] ?? 'sent',
           createdAt: DateTime.parse(data['createdAt']),
         );
-        if (data['sender'].toString() != userId) {
-          chats[index].unreadCount += 1;
-        }
-        final chatToMove = chats.removeAt(index);
-        chats.insert(0, chatToMove);
 
         if (data['sender'].toString() != userId) {
           chats[index].unreadCount += 1;
         }
 
+        // Move updated chat to top
         final chatToMove = chats.removeAt(index);
         chats.insert(0, chatToMove);
-
-        Future.microtask(() => notifyListeners());
+        notifyListeners();
       }
     });
 
@@ -88,17 +91,20 @@ class ChatService extends ChangeNotifier {
       final String typingName = data['sender'] ?? "User";
       final String draft = data['draft'] ?? "";
 
-      if (typingId.isEmpty || typingId == userId) return;
-
-      if (draft.isEmpty) {
-        typingUsers.remove(typingId);
-      } else {
-        typingUsers[typingId] = {
-          'name': typingName,
-          'draft': draft,
-        };
+      // Update specific user tracking
+      if (typingId.isNotEmpty && typingId != userId) {
+        if (draft.isEmpty) {
+          typingUsers.remove(typingId);
+        } else {
+          typingUsers[typingId] = {'name': typingName, 'draft': draft};
+        }
       }
-      Future.microtask(() => notifyListeners());
+
+      // Update general typing state for active chat
+      otherUserTyping = typingName;
+      otherUserDraft = draft;
+
+      notifyListeners();
     });
 
     socket!.on('initial_typing_state', (data) {
@@ -111,14 +117,12 @@ class ChatService extends ChangeNotifier {
             };
           }
         });
-        Future.microtask(() => notifyListeners());
+        notifyListeners();
       }
     });
 
     socket!.on('user_status_update', (data) {
-      final String uId = data['userId'];
-      final bool isOnline = data['isOnline'];
-      userPresence[uId] = isOnline;
+      userPresence[data['userId']] = data['isOnline'];
       notifyListeners();
     });
 
@@ -132,12 +136,10 @@ class ChatService extends ChangeNotifier {
     });
 
     socket!.on('user_typing_global', (data) {
-      final String incomingChatId = data['chatId'];
-      final bool isTyping = data['isTyping'];
-      final index = chats.indexWhere((c) => c.id == incomingChatId);
+      final index = chats.indexWhere((c) => c.id == data['chatId']);
       if (index != -1) {
-        chats[index].isTyping = isTyping;
-        Future.microtask(() => notifyListeners());
+        chats[index].isTyping = data['isTyping'];
+        notifyListeners();
       }
     });
 
@@ -150,32 +152,23 @@ class ChatService extends ChangeNotifier {
         }
         messages = List.from(messages);
       }
+
       final chatIndex = chats.indexWhere((c) => c.id == incomingChatId);
       if (chatIndex != -1 && chats[chatIndex].lastMessage != null) {
-        chats[chatIndex].lastMessage = LastMessage(
-          id: chats[chatIndex].lastMessage!.id,
-          text: chats[chatIndex].lastMessage!.text,
-          sender: chats[chatIndex].lastMessage!.sender,
-          status: 'seen',
-          createdAt: chats[chatIndex].lastMessage!.createdAt,
-        );
+        chats[chatIndex].lastMessage =
+            chats[chatIndex].lastMessage!.copyWith(status: 'seen');
       }
-      Future.microtask(() => notifyListeners());
+      notifyListeners();
     });
 
     socket!.on('message_deleted', (data) {
-      final String deletedId = data['messageId'];
-      messages.removeWhere((m) => m.id == deletedId);
+      messages.removeWhere((m) => m.id == data['messageId']);
       messages = List.from(messages);
-      Future.microtask(() => notifyListeners());
-    });
-
-    socket!.on('current_draft', (data) {
-      otherUserTyping = data['sender'] ?? "";
-      otherUserDraft = data['draft'] ?? "";
-      Future.microtask(() => notifyListeners());
+      notifyListeners();
     });
   }
+
+  // Chat Management
 
   void setInitialChats(List<ChatModel> initialChats) {
     chats = initialChats;
@@ -193,15 +186,14 @@ class ChatService extends ChangeNotifier {
     if (index != -1) {
       chats[index].unreadCount = 0;
     }
-
-    Future.microtask(() => notifyListeners());
+    notifyListeners();
   }
 
   void leaveChat() {
     activeChatId = null;
     messages.clear();
     typingUsers.clear();
-    Future.microtask(() => notifyListeners());
+    notifyListeners();
   }
 
   Future<void> updateChatStatus(
@@ -209,10 +201,7 @@ class ChatService extends ChangeNotifier {
     try {
       final response = await http.patch(
         Uri.parse('${ApiConfig.baseUrl}/chats/$chatId/status'),
-        body: jsonEncode({
-          ...data,
-          'userId': userId,
-        }),
+        body: jsonEncode({...data, 'userId': userId}),
         headers: {'Content-Type': 'application/json'},
       );
 
@@ -224,10 +213,10 @@ class ChatService extends ChangeNotifier {
           if (data.containsKey('isArchived'))
             chats[index].isArchived = data['isArchived'];
 
+          // Re-sort chats: Favorites first, then by date
           chats.sort((a, b) {
             if (a.isFavorite && !b.isFavorite) return -1;
             if (!a.isFavorite && b.isFavorite) return 1;
-
             DateTime dateA = a.lastMessage?.createdAt ?? DateTime(2000);
             DateTime dateB = b.lastMessage?.createdAt ?? DateTime(2000);
             return dateB.compareTo(dateA);
@@ -240,17 +229,36 @@ class ChatService extends ChangeNotifier {
     }
   }
 
+  Future<void> deleteChat(String chatId) async {
+    try {
+      final response = await http.delete(
+        Uri.parse('${ApiConfig.baseUrl}/chats/$chatId'),
+        body: jsonEncode({"userId": userId}),
+        headers: {'Content-Type': 'application/json'},
+      );
+      if (response.statusCode == 200) {
+        chats.removeWhere((c) => c.id == chatId);
+        notifyListeners();
+      }
+    } catch (e) {
+      print("Error deleting chat: $e");
+    }
+  }
+
+  // Message Actions
+
   Future<void> fetchMessages(String chatId, {bool isLoadMore = false}) async {
     if (isLoading || (!hasMore && isLoadMore)) return;
     isLoading = true;
     notifyListeners();
-    try {
-      String url = '${ApiConfig.baseUrl}/messages/paginated/$chatId?limit=$_limit';
 
+    try {
+      String url =
+          '${ApiConfig.baseUrl}/messages/paginated/$chatId?limit=$_limit';
       if (isLoadMore && messages.isNotEmpty) {
-        final lastTimestamp = messages.last.rawTimestamp;
-        url += '&before=$lastTimestamp';
+        url += '&before=${messages.last.rawTimestamp}';
       }
+
       final response = await http.get(Uri.parse(url));
       if (response.statusCode == 200) {
         final List<dynamic> history = jsonDecode(response.body);
@@ -270,66 +278,17 @@ class ChatService extends ChangeNotifier {
       print("Pagination Error: $e");
     } finally {
       isLoading = false;
-      Future.microtask(() => notifyListeners());
-    }
-  }
-
-  Future<void> updateChatStatus(
-      String chatId, Map<String, dynamic> data) async {
-  Future<void> deleteChat(String chatId) async {
-    try {
-      final response = await http.delete(
-        Uri.parse('${ApiConfig.baseUrl}/chats/$chatId'),
-        body: jsonEncode({
-          "userId": userId
-        }),
-        headers: {'Content-Type': 'application/json'},
-      );
-      if (response.statusCode == 200) {
-        final index = chats.indexWhere((c) => c.id == chatId);
-        if (index != -1) {
-          if (data.containsKey('isFavorite'))
-            chats[index].isFavorite = data['isFavorite'];
-          if (data.containsKey('isArchived'))
-            chats[index].isArchived = data['isArchived'];
-          chats.sort((a, b) {
-            if (a.isFavorite && !b.isFavorite) return -1;
-            if (!a.isFavorite && b.isFavorite) return 1;
-            DateTime dateA = a.lastMessage?.createdAt ?? DateTime(2000);
-            DateTime dateB = b.lastMessage?.createdAt ?? DateTime(2000);
-            return dateB.compareTo(dateA);
-          });
-          notifyListeners();
-        }
-      }
-    } catch (e) {
-      print("Error updating chat status: $e");
-    }
-  }
-
-  Future<void> deleteChat(String chatId) async {
-    try {
-      final response =
-          await http.delete(Uri.parse('${ApiConfig.baseUrl}/chats/$chatId'));
-      if (response.statusCode == 200) {
-        chats.removeWhere((c) => c.id == chatId);
-        notifyListeners();
-      }
-    } catch (e) {
-      print("Error deleting chat: $e");
+      notifyListeners();
     }
   }
 
   void sendMessage(String chatId, String text) {
     if (socket == null || userId == null) return;
-
-    final messageData = {
+    socket!.emit('send_message', {
       'chatId': chatId,
       'senderId': userId,
       'text': text,
-    };
-
-    socket!.emit('send_message', messageData);
+    });
   }
 
   void deleteMessage(String messageId, String chatId) async {
@@ -345,13 +304,6 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  void sendMessage(String chatId, String text) {
-    if (socket == null || userId == null) return;
-    final messageData = {'chatId': chatId, 'senderId': userId, 'text': text};
-    socket!.emit('send_message', messageData);
-  }
-
-  Timer? _typingTimer;
   void sendTypingUpdate(String chatId, String text) {
     if (_typingTimer?.isActive ?? false) _typingTimer!.cancel();
 
@@ -371,19 +323,16 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  //authintication
+  // --- Auth Actions ---
 
   Future<void> forgotPassword(String email) async {
-    // Merged with your ApiConfig.baseUrl for consistency
     final response = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/users/forgot-password'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'email': email}),
     );
-
-    if (response.statusCode != 200) {
-      throw Exception('Failed to send reset password email');
-    }
+    if (response.statusCode != 200)
+      throw Exception('Failed to send reset email');
   }
 
   Future<void> resetPassword(String token, String password) async {
@@ -392,12 +341,6 @@ class ChatService extends ChangeNotifier {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'password': password}),
     );
-
-    if (response.statusCode != 200) {
-      throw Exception('Failed to reset password');
-    }
+    if (response.statusCode != 200) throw Exception('Failed to reset password');
   }
-}
-
-  int get typingCount => typingUsers.length;
 }

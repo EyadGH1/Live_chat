@@ -27,7 +27,8 @@ class ChatModel {
     required this.isArchived,
   });
 
-  factory ChatModel.fromJson(Map<String, dynamic> json, {String? currentUserId}) {
+  factory ChatModel.fromJson(Map<String, dynamic> json,
+      {String? currentUserId}) {
     // Parse members list
     final membersList = json['members'] != null
         ? (json['members'] as List).map((m) => User.fromJson(m)).toList()
@@ -60,7 +61,8 @@ class ChatModel {
       if (membersList.length <= 3) {
         displayName = membersList.map((m) => m.username).join(', ');
       } else {
-        displayName = '${membersList.take(2).map((m) => m.username).join(', ')} and ${membersList.length - 2} others';
+        displayName =
+            '${membersList.take(2).map((m) => m.username).join(', ')} and ${membersList.length - 2} others';
       }
     }
 
@@ -151,6 +153,21 @@ class LastMessage {
     required this.status,
     required this.createdAt,
   });
+  LastMessage copyWith({
+    String? id,
+    String? text,
+    String? sender,
+    String? status,
+    DateTime? createdAt,
+  }) {
+    return LastMessage(
+      id: id ?? this.id,
+      text: text ?? this.text,
+      sender: sender ?? this.sender,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
 
   factory LastMessage.fromJson(Map<String, dynamic> json) {
     return LastMessage(

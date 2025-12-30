@@ -8,10 +8,7 @@ import messageRoutes from './routes/messageRoutes.js';
 import dotenv from 'dotenv';
 import cors from 'cors';      
 import morgan from 'morgan';  
-
 import chatRoutes from './routes/chatRoutes.js';
-import userRoutes from './routes/userRoutes.js';
-import messageRoutes from './routes/messageRoutes.js';
 import contactRoutes from './routes/contactRoutes.js';
 
 dotenv.config();
