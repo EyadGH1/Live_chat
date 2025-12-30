@@ -1,35 +1,35 @@
-import { Chat } from '../models/Chat.js';
-import { Message } from '../models/Message.js';
-import { User } from '../models/User.js';
-import { ChatMember } from '../models/ChatMember.js';
-import crypto from 'crypto';
-import { Contact } from '../models/Contact.js';
-import mongoose from 'mongoose';
+import { Chat } from "../models/Chat.js";
+import { Message } from "../models/Message.js";
+import { User } from "../models/User.js";
+import { ChatMember } from "../models/ChatMember.js";
+import crypto from "crypto";
+import { Contact } from "../models/Contact.js";
+import mongoose from "mongoose";
 
 export const createChat = async (req, res) => {
   try {
     const { members, isGroup, name } = req.body;
 
-    if (!members || members.length < 2) 
-      return res.status(400).json({ error: 'At least 2 members required.' });
+    if (!members || members.length < 2)
+      return res.status(400).json({ error: "At least 2 members required." });
 
-    let joinCode = isGroup ? crypto.randomBytes(3).toString('hex') : null;
+    let joinCode = isGroup ? crypto.randomBytes(3).toString("hex") : null;
 
     //Chat document
     const chat = await Chat.create({
       members,
       isGroup: isGroup || false,
       name: isGroup ? name : null,
-      joinCode
+      joinCode,
     });
 
     //  Create ChatMember entries for every member
     // This is what allows them to see the chat in their list
-    const memberEntries = members.map(mId => ({
+    const memberEntries = members.map((mId) => ({
       chatId: chat._id,
       userId: mId,
       isArchived: false,
-      isFavorite: false
+      isFavorite: false,
     }));
     await ChatMember.insertMany(memberEntries);
 
@@ -42,7 +42,7 @@ export const createChat = async (req, res) => {
     return res.status(201).json(chat);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: 'Failed to create chat.' });
+    res.status(500).json({ error: "Failed to create chat." });
   }
 };
 
@@ -58,11 +58,11 @@ export const startChatWithContact = async (req, res) => {
     const contact = await Contact.findOne({
       userId,
       contactId,
-      status: 'accepted',
+      status: "accepted",
     }).session(session);
 
     if (!contact) {
-      return res.status(403).json({ message: 'Not in your contacts' });
+      return res.status(403).json({ message: "Not in your contacts" });
     }
 
     // Check if chat already exists
@@ -91,9 +91,9 @@ export const startChatWithContact = async (req, res) => {
         {
           updateOne: {
             filter: { chatId: dmChat._id, userId },
-            update: { 
+            update: {
               $setOnInsert: { chatId: dmChat._id, userId },
-              $set: { deletedAt: null, isArchived: false }
+              $set: { deletedAt: null, isArchived: false },
             },
             upsert: true,
           },
@@ -101,9 +101,9 @@ export const startChatWithContact = async (req, res) => {
         {
           updateOne: {
             filter: { chatId: dmChat._id, userId: contactId },
-            update: { 
+            update: {
               $setOnInsert: { chatId: dmChat._id, userId: contactId },
-              $set: { deletedAt: null, isArchived: false }
+              $set: { deletedAt: null, isArchived: false },
             },
             upsert: true,
           },
@@ -114,13 +114,13 @@ export const startChatWithContact = async (req, res) => {
 
     await session.commitTransaction();
     session.endSession();
-    
+
     return res.json({ chatId: dmChat._id });
   } catch (err) {
     await session.abortTransaction();
     session.endSession();
     console.error(err);
-    return res.status(500).json({ message: 'Server error' });
+    return res.status(500).json({ message: "Server error" });
   }
 };
 
@@ -133,12 +133,12 @@ export const getChatsByUserId = async (req, res) => {
       deletedAt: null,
     })
       .populate({
-        path: 'chatId',
+        path: "chatId",
         populate: [
-          { path: 'members', select: 'username' },
+          { path: "members", select: "username" },
           {
-            path: 'lastMessage',
-            populate: { path: 'sender', select: 'username' },
+            path: "lastMessage",
+            populate: { path: "sender", select: "username" },
           },
         ],
       })
@@ -149,8 +149,8 @@ export const getChatsByUserId = async (req, res) => {
     }
 
     const formattedChats = chatMembers
-      .filter(cm => cm.chatId != null)
-      .map(cm => {
+      .filter((cm) => cm.chatId != null)
+      .map((cm) => {
         const chat = cm.chatId;
 
         return {
@@ -164,7 +164,7 @@ export const getChatsByUserId = async (req, res) => {
           // Chat-wide data
           name: chat.isGroup
             ? chat.name
-            : chat.members.find(m => m._id.toString() !== userId)?.username,
+            : chat.members.find((m) => m._id.toString() !== userId)?.username,
 
           joinCode: chat.joinCode,
           members: chat.members,
@@ -173,7 +173,7 @@ export const getChatsByUserId = async (req, res) => {
             ? {
                 _id: chat.lastMessage._id,
                 text: chat.lastMessage.text,
-                sender: chat.lastMessage.sender?.username || 'System',
+                sender: chat.lastMessage.sender?.username || "System",
                 createdAt: chat.lastMessage.createdAt,
               }
             : null,
@@ -185,10 +185,9 @@ export const getChatsByUserId = async (req, res) => {
     return res.status(200).json(formattedChats);
   } catch (err) {
     console.error(err);
-    return res.status(500).json({ error: 'Failed to fetch chats.' });
+    return res.status(500).json({ error: "Failed to fetch chats." });
   }
 };
-
 
 export const updateChatStatus = async (req, res) => {
   try {
@@ -215,8 +214,10 @@ export const deleteChat = async (req, res) => {
     const chatId = req.params.chatId;
     const userId = req.body.userId;
 
-    const chatMember = await ChatMember.findOne({ chatId, userId }).session(session);
-    
+    const chatMember = await ChatMember.findOne({ chatId, userId }).session(
+      session
+    );
+
     if (!chatMember) {
       await session.abortTransaction();
       session.endSession();
@@ -226,25 +227,26 @@ export const deleteChat = async (req, res) => {
     await ChatMember.deleteOne({ chatId, userId }).session(session);
 
     // Check if there are any remaining ChatMembers for this chat
-    const remainingMembers = await ChatMember.countDocuments({ chatId }).session(session);
+    const remainingMembers = await ChatMember.countDocuments({
+      chatId,
+    }).session(session);
 
     // If no members left, delete the entire chat and messages
     if (remainingMembers === 0) {
-      await Message.deleteMany({chat: chatId}).session(session);
-      await Chat.findByIdAndDelete(chatId).session(session);  
+      await Message.deleteMany({ chat: chatId }).session(session);
+      await Chat.findByIdAndDelete(chatId).session(session);
       await session.commitTransaction();
       session.endSession();
-      return res.status(200).json({ 
-        message: "Chat deleted permanently" 
+      return res.status(200).json({
+        message: "Chat deleted permanently",
       });
     }
 
     await session.commitTransaction();
     session.endSession();
-    return res.status(200).json({ 
-      message: "Chat removed from your list" 
+    return res.status(200).json({
+      message: "Chat removed from your list",
     });
-
   } catch (err) {
     await session.abortTransaction();
     session.endSession();
@@ -260,7 +262,8 @@ export const joinGroup = async (req, res) => {
     const group = await Chat.findOne({ joinCode });
     if (!group) return res.status(404).json({ error: "Group not found" });
 
-    if (group.members.includes(userId)) return res.status(400).json({ error: "Already in group" });
+    if (group.members.includes(userId))
+      return res.status(400).json({ error: "Already in group" });
 
     group.members.push(userId);
     await group.save();
@@ -272,7 +275,6 @@ export const joinGroup = async (req, res) => {
     res.status(500).json({ error: "Failed to join group" });
   }
 };
-
 
 export const addGroupMembers = async (req, res) => {
   const session = await mongoose.startSession();
@@ -288,14 +290,14 @@ export const addGroupMembers = async (req, res) => {
       { new: true, session }
     );
 
-    if (!chat) throw new Error('Chat not found');
+    if (!chat) throw new Error("Chat not found");
 
     // Create ChatMember entries so it appears in their Home Screen
-    const memberEntries = newMemberIds.map(mId => ({
+    const memberEntries = newMemberIds.map((mId) => ({
       chatId,
       userId: mId,
       isArchived: false,
-      isFavorite: false
+      isFavorite: false,
     }));
     await ChatMember.insertMany(memberEntries, { session });
 
@@ -313,5 +315,81 @@ export const addGroupMembers = async (req, res) => {
     res.status(500).json({ error: err.message });
   } finally {
     session.endSession();
+  }
+};
+
+// Leaving group logic
+export const leaveGroup = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const { chatId } = req.params;
+    const { userId } = req.body;
+
+    // Find the chat and verify it's a group
+    const chat = await Chat.findById(chatId).session(session);
+    if (!chat) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(404).json({ error: "Chat not found" });
+    }
+
+    if (!chat.isGroup) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(400).json({ error: "Cannot leave a DM chat" });
+    }
+
+    // Check if user is a member
+    if (!chat.members.includes(userId)) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(400).json({ error: "Not a member of this group" });
+    }
+
+    // Remove user from Chat.members
+    chat.members = chat.members.filter((m) => m.toString() !== userId);
+
+    // If group admin is leaving, assign new admin (first remaining member)
+    if (chat.groupAdmin?.toString() === userId && chat.members.length > 0) {
+      chat.groupAdmin = chat.members[0];
+    }
+
+    await chat.save({ session });
+
+    // Remove ChatMember entry
+    await ChatMember.deleteOne({ chatId, userId }).session(session);
+
+    // Remove chat from User chats array
+    await User.findByIdAndUpdate(
+      userId,
+      { $pull: { chats: chatId } },
+      { session }
+    );
+
+    // If no members left, delete the entire chat and its messages
+    if (chat.members.length === 0) {
+      await Message.deleteMany({ chat: chatId }).session(session);
+      await Chat.findByIdAndDelete(chatId).session(session);
+
+      await session.commitTransaction();
+      session.endSession();
+      return res.status(200).json({
+        message: "Group deleted (last member left)",
+      });
+    }
+
+    await session.commitTransaction();
+    session.endSession();
+    return res.status(200).json({
+      message: "Left group successfully",
+      newAdmin: chat.groupAdmin,
+    });
+  } catch (err) {
+    await session.abortTransaction();
+    session.endSession();
+    console.error("Leave group error:", err);
+    res.status(500).json({ error: "Failed to leave group" });
   }
 };

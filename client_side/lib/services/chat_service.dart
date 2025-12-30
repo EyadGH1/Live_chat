@@ -389,4 +389,34 @@ class ChatService extends ChangeNotifier {
       return false;
     }
   }
+
+  Future<bool> leaveGroup(String chatId) async {
+    try {
+      final response = await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/chats/$chatId/leave'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'userId': userId}),
+      );
+
+      if (response.statusCode == 200) {
+        // Remove chat from local list
+        chats.removeWhere((c) => c.id == chatId);
+
+        // Leave the socket room
+        socket?.emit('leave_room', chatId);
+
+        // Clear active chat if this was it
+        if (activeChatId == chatId) {
+          leaveChat();
+        }
+
+        notifyListeners();
+        return true;
+      }
+      return false;
+    } catch (e) {
+      print("Error leaving group: $e");
+      return false;
+    }
+  }
 }

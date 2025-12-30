@@ -100,6 +100,64 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  void _showLeaveGroupDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppDarkBackground,
+        title: const Text(
+          "Leave Group?",
+          style: TextStyle(color: Colors.white),
+        ),
+        content: const Text(
+          "Are you sure you want to leave this group? You can only rejoin if someone adds you back.",
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text(
+              "Cancel",
+              style: TextStyle(color: Colors.grey),
+            ),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(dialogContext); // Close dialog first
+
+              final chatService = context.read<ChatService>();
+              final success = await chatService.leaveGroup(widget.chatId);
+
+              if (mounted) {
+                if (success) {
+                  Navigator.pop(context); // Exit chat screen
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Left group successfully'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Failed to leave group'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text(
+              "Leave",
+              style:
+                  TextStyle(color: AppErrorColor, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final chatService = context.watch<ChatService>();
@@ -131,16 +189,46 @@ class _ChatScreenState extends State<ChatScreen> {
         // --- ADD MEMBERS BUTTON ONLY FOR GROUPS ---
         actions: [
           if (chat.isGroup)
-            IconButton(
-              icon: const Icon(Icons.person_add_alt_1),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => AddMembersScreen(chat: chat),
-                  ),
-                );
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert),
+              iconColor: Colors.white,
+              color: Colors.grey[850],
+              onSelected: (value) {
+                if (value == 'add_members') {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => AddMembersScreen(chat: chat),
+                    ),
+                  );
+                } else if (value == 'leave_group') {
+                  _showLeaveGroupDialog(context);
+                }
               },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  value: 'add_members',
+                  child: Row(
+                    children: [
+                      Icon(Icons.person_add_alt_1, color: Colors.white70),
+                      SizedBox(width: 12),
+                      Text('Add Members',
+                          style: TextStyle(color: Colors.white)),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'leave_group',
+                  child: Row(
+                    children: [
+                      Icon(Icons.exit_to_app, color: AppErrorColor),
+                      SizedBox(width: 12),
+                      Text('Leave Group',
+                          style: TextStyle(color: AppErrorColor)),
+                    ],
+                  ),
+                ),
+              ],
             ),
         ],
       ),
