@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:namer_app/screens/contact_requests_screen.dart';
+import 'package:namer_app/screens/contacts_screen.dart';
 import 'package:namer_app/services/auth_service.dart';
 import 'package:namer_app/screens/chat_screen.dart';
 import 'package:namer_app/screens/home_screen.dart';
@@ -13,8 +15,8 @@ import 'package:namer_app/screens/signup_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorChatsKey = GlobalKey<NavigatorState>(debugLabel: 'home');
-final _shellNavigatorSettingsKey =
-    GlobalKey<NavigatorState>(debugLabel: 'settings');
+final _shellNavigatorContactsKey = GlobalKey<NavigatorState>(debugLabel: 'contacts');
+final _shellNavigatorSettingsKey = GlobalKey<NavigatorState>(debugLabel: 'settings');
 
 final router = GoRouter(
   initialLocation: '/home', // Redirect logic handles checking login state
@@ -77,9 +79,8 @@ final router = GoRouter(
               path: '/home',
               builder: (context, state) => const HomeScreen(),
               routes: [
-                // PRESERVED: Your :chatId parameter logic
                 GoRoute(
-                  path: 'chat/:chatId',
+                  path: '/chat/:chatId',
                   parentNavigatorKey: _rootNavigatorKey,
                   builder: (context, state) {
                     final chatId = state.pathParameters['chatId']!;
@@ -89,6 +90,22 @@ final router = GoRouter(
               ],
             ),
           ],
+        ),
+        StatefulShellBranch(
+          navigatorKey: _shellNavigatorContactsKey,
+          routes: [
+            GoRoute(
+              path: '/contacts',
+              builder: (context, state) => const ContactsScreen(),
+              routes: [
+                GoRoute(
+                  path: '/requests', 
+                  parentNavigatorKey: _rootNavigatorKey,
+                  builder:(context, state) => const RequestsScreen(),
+                )
+              ]
+              )
+          ]
         ),
         StatefulShellBranch(
           navigatorKey: _shellNavigatorSettingsKey,

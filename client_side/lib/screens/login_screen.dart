@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:namer_app/api_config.dart';
+import 'package:namer_app/models/user.dart';
 import 'package:namer_app/services/auth_service.dart';
 import 'package:namer_app/theme/app_colors.dart';
 import 'package:namer_app/helpers/logo.dart';
@@ -49,10 +50,9 @@ class LoginScreenState extends State<LoginScreen> {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
 
-        await AuthService().saveUserData(
-            id: data['user']['id'],
-            username: data['user']['username'],
-            email: data['user']['email']);
+        final user = User.fromJson(data['user']);
+
+        await AuthService().saveUser(user);
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -96,7 +96,7 @@ class LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 60),
 
             InputField(
-              hintText: 'Username or Email',
+              hintText: 'Username or Email', 
               icon: Icons.person_outline,
               controller: _identifierController,
             ),
@@ -148,6 +148,22 @@ class LoginScreenState extends State<LoginScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// helper widget
+class _ForgotPasswordButton extends StatelessWidget {
+  const _ForgotPasswordButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: () {},
+      child: const Text(
+        'I forgot my password',
+        style: TextStyle(color: Colors.white70, fontSize: 14),
       ),
     );
   }

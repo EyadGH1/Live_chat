@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:namer_app/models/chat.dart';
 import 'package:namer_app/theme/app_colors.dart';
+import 'package:provider/provider.dart';
+import 'package:namer_app/services/chat_service.dart';
 
 class SectionHeader extends StatelessWidget {
   final String title;
@@ -89,6 +91,17 @@ class ChatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final chatService = context.watch<ChatService>();
+    final myId = chatService.userId ?? '';
+    
+    bool isOnline = false;
+    if (!chat.isGroup) {
+      final partner = chat.getChatPartner(myId);
+      if (partner != null) {
+        isOnline = chatService.userPresence[partner.id] ?? false;
+      }
+    }
+
     final lastMessageTime = chat.lastMessage != null
         ? "${chat.lastMessage!.createdAt.hour.toString().padLeft(2, '0')}:${chat.lastMessage!.createdAt.minute.toString().padLeft(2, '0')}"
         : "";
@@ -105,13 +118,31 @@ class ChatTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: chat.type == 'user' ? Colors.blueGrey : AppPrimaryColor,
-              child: Text(
-                chat.name.isNotEmpty ? chat.name[0].toUpperCase() : '?',
-                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-              ),
+            Stack(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: AppPrimaryColor,
+                  child: Text(
+                    chat.name.isNotEmpty ? chat.name[0].toUpperCase() : '?',
+                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                if (!chat.isGroup)
+                  Positioned(
+                    right: 2,
+                    bottom: 2,
+                    child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: isOnline ? AppSuccessColor : Colors.grey,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppDarkBackground, width: 2),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -147,7 +178,7 @@ class ChatTile extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          chat.isTyping ? 'is writing...' : (chat.lastMessage?.text ?? (chat.type == 'user' ? 'Tap to start chatting' : 'No messages yet')),
+                          chat.isTyping ? 'is writing...' : (chat.lastMessage?.text ?? 'No messages yet'),
                           style: TextStyle(
                             color: chat.isTyping ? AppPrimaryColor : Colors.grey[400],
                             fontSize: 14,

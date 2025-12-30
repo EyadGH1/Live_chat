@@ -1,10 +1,11 @@
+import 'package:namer_app/models/user.dart';
+
 class ChatModel {
   final String id;
   final String name;
-  final String type;
   final bool isGroup;
   final String? joinCode;
-  final List<Member>? members;
+  final List<User> members;
   LastMessage? lastMessage;
   final DateTime? updatedAt;
   bool isTyping;
@@ -15,56 +16,60 @@ class ChatModel {
   ChatModel({
     required this.id,
     required this.name,
-    required this.type,
-    this.isGroup = false,
+    required this.isGroup,
     this.joinCode,
-    this.members,
+    required this.members,
     this.lastMessage,
     this.updatedAt,
     this.isTyping = false,
     this.unreadCount = 0,
-    this.isFavorite = false,
-    this.isArchived = false,
+    required this.isFavorite,
+    required this.isArchived,
   });
 
-  factory ChatModel.fromJson(Map<String, dynamic> json,
-      {String? currentUserId}) {
-    // 1. If it's a Group, use the group name.
-    String displayName = json['name'] ?? '';
+  factory ChatModel.fromJson(Map<String, dynamic> json, {String? currentUserId}) {
+    // Parse members list
+    final membersList = json['members'] != null
+        ? (json['members'] as List).map((m) => User.fromJson(m)).toList()
+        : <User>[];
 
-    // 2. If it's a DM, find the OTHER person's name.
-    if (!json['isGroup'] && displayName.isEmpty && json['members'] != null) {
-      final membersList = json['members'] as List;
+    // Determine display name
+    String displayName = json['name']?.toString() ?? '';
 
-      try {
-        // Look for the member whose ID does NOT match yours.
-        final otherMember = membersList.firstWhere(
-          (m) {
-            final mId = m is Map ? (m['_id'] ?? m['id']) : m;
-            return mId.toString() != currentUserId;
-          },
-          orElse: () => null,
-        );
-
-        if (otherMember != null && otherMember is Map) {
-          displayName = otherMember['username'] ?? 'User';
-        } else if (displayName.isEmpty) {
-          displayName = "Saved Messages"; // Fallback if you are the only member
+    // For DMs (non-group chats), use the other user's name
+    if (!json['isGroup'] && displayName.isEmpty && membersList.isNotEmpty) {
+      if (currentUserId != null) {
+        try {
+          // Find the member who is NOT the current user
+          final otherMember = membersList.firstWhere(
+            (m) => m.id != currentUserId,
+            orElse: () => membersList.first,
+          );
+          displayName = otherMember.username;
+        } catch (e) {
+          displayName = 'Chat';
         }
-      } catch (e) {
-        displayName = 'Chat';
+      } else {
+        // If no currentUserId provided, use first member's name
+        displayName = membersList.first.username;
+      }
+    }
+
+    // For group chats, if name is still empty, create a default
+    if (json['isGroup'] && displayName.isEmpty) {
+      if (membersList.length <= 3) {
+        displayName = membersList.map((m) => m.username).join(', ');
+      } else {
+        displayName = '${membersList.take(2).map((m) => m.username).join(', ')} and ${membersList.length - 2} others';
       }
     }
 
     return ChatModel(
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
-      name: displayName.isEmpty ? 'Unknown' : displayName,
-      type: json['type'] ?? 'chat',
+      name: displayName.isEmpty ? 'Unknown Chat' : displayName,
       isGroup: json['isGroup'] ?? false,
-      joinCode: json['joinCode'],
-      members: json['members'] != null
-          ? (json['members'] as List).map((m) => Member.fromJson(m)).toList()
-          : null,
+      joinCode: json['joinCode']?.toString(),
+      members: membersList,
       lastMessage: json['lastMessage'] != null
           ? LastMessage.fromJson(json['lastMessage'])
           : null,
@@ -77,31 +82,58 @@ class ChatModel {
       isArchived: json['isArchived'] ?? false,
     );
   }
-}
 
-class Member {
-  final String id;
-  final String username;
+  Map<String, dynamic> toJson() {
+    return {
+      '_id': id,
+      'name': name,
+      'isGroup': isGroup,
+      'joinCode': joinCode,
+      'members': members.map((m) => m.toJson()).toList(),
+      'lastMessage': lastMessage?.toJson(),
+      'updatedAt': updatedAt?.toIso8601String(),
+      'isFavorite': isFavorite,
+      'isArchived': isArchived,
+    };
+  }
 
-  Member({required this.id, required this.username});
-
-  factory Member.fromJson(dynamic json) {
-    // Changed to dynamic to allow String or Map
-    // 1. Handle if the server sent just a String ID
-    if (json is String) {
-      return Member(id: json, username: 'User');
+  // Helper method to get chat partner in DM
+  User? getChatPartner(String currentUserId) {
+    if (isGroup) return null;
+    try {
+      return members.firstWhere((m) => m.id != currentUserId);
+    } catch (e) {
+      return null;
     }
+  }
 
-    // 2. Handle if the server sent a populated Map
-    if (json is Map<String, dynamic>) {
-      return Member(
-        id: (json['_id'] ?? json['id'] ?? '').toString(),
-        username: (json['username'] ?? 'Unknown').toString(),
-      );
-    }
-
-    // 3. Fallback for unexpected data
-    return Member(id: '', username: 'Unknown');
+  // Create a copy with updated fields
+  ChatModel copyWith({
+    String? id,
+    String? name,
+    bool? isGroup,
+    String? joinCode,
+    List<User>? members,
+    LastMessage? lastMessage,
+    DateTime? updatedAt,
+    bool? isTyping,
+    int? unreadCount,
+    bool? isFavorite,
+    bool? isArchived,
+  }) {
+    return ChatModel(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      isGroup: isGroup ?? this.isGroup,
+      joinCode: joinCode ?? this.joinCode,
+      members: members ?? this.members,
+      lastMessage: lastMessage ?? this.lastMessage,
+      updatedAt: updatedAt ?? this.updatedAt,
+      isTyping: isTyping ?? this.isTyping,
+      unreadCount: unreadCount ?? this.unreadCount,
+      isFavorite: isFavorite ?? this.isFavorite,
+      isArchived: isArchived ?? this.isArchived,
+    );
   }
 }
 
@@ -133,5 +165,15 @@ class LastMessage {
           ? DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now()
           : DateTime.now(),
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      '_id': id,
+      'text': text,
+      'sender': sender,
+      'status': status,
+      'createdAt': createdAt.toIso8601String(),
+    };
   }
 }
