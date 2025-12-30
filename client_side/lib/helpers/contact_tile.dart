@@ -8,6 +8,7 @@ class ContactTile extends StatelessWidget {
   final VoidCallback onToggleFavorite;
   final VoidCallback onDelete;
   final VoidCallback onMore;
+  final VoidCallback? onLongPress;
 
   const ContactTile({
     super.key,
@@ -16,6 +17,7 @@ class ContactTile extends StatelessWidget {
     required this.onToggleFavorite,
     required this.onDelete,
     required this.onMore,
+    this.onLongPress,
   });
 
   @override
@@ -24,14 +26,13 @@ class ContactTile extends StatelessWidget {
 
     return Dismissible(
       key: Key(contact.id),
-      // Swipe Right to Favorite
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
           onToggleFavorite();
-          return false; // Don't actually remove the tile
+          return false;
         } else {
           onDelete();
-          return false; // We handle the actual deletion via service reload
+          return false;
         }
       },
       background: _buildSwipeBackground(
@@ -51,6 +52,8 @@ class ContactTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
         ),
         child: ListTile(
+          onTap: onChat,
+          onLongPress: onLongPress,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           leading: CircleAvatar(
@@ -61,10 +64,18 @@ class ContactTile extends StatelessWidget {
                   color: Colors.white, fontWeight: FontWeight.bold),
             ),
           ),
-          title: Text(
-            contact.contact.username,
-            style: const TextStyle(
-                color: Colors.white, fontWeight: FontWeight.w600),
+          title: Row(
+            children: [
+              Text(
+                contact.contact.username,
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w600),
+              ),
+              if (contact.isFavorite) ...[
+                const SizedBox(width: 6),
+                const Icon(Icons.star, color: Colors.yellow, size: 16),
+              ],
+            ],
           ),
           subtitle: Text(
             contact.contact.email,
@@ -97,12 +108,6 @@ class ContactTile extends StatelessWidget {
                 IconButton(
                   icon: const Icon(Icons.delete_outline, color: AppErrorColor),
                   onPressed: onDelete,
-                ),
-              ] else ...[
-                const SizedBox(width: 4),
-                IconButton(
-                  icon: const Icon(Icons.more_vert, color: Colors.white70),
-                  onPressed: onMore,
                 ),
               ],
             ],

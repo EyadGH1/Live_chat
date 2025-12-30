@@ -77,9 +77,9 @@ class _HomeScreenState extends State<HomeScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(chat.isFavorite ? Icons.star : Icons.star_border,
-                  color: Colors.yellow),
-              title: Text(chat.isFavorite ? 'Remove Favorite' : 'Mark Favorite',
+              leading: Icon(chat.isFavorite ? Icons.push_pin : Icons.push_pin_outlined,
+                  color: Colors.tealAccent),
+              title: Text(chat.isFavorite ? 'Unpin Chat' : 'Pin Chat',
                   style: const TextStyle(color: Colors.white)),
               onTap: () {
                 chatService.updateChatStatus(
