@@ -5,6 +5,7 @@ import '../theme/app_colors.dart';
 import '../helpers/chat_widgets.dart';
 import '../helpers/live_typing_panel.dart';
 import '../models/chat.dart';
+import 'add_members_screen.dart'; // Ensure this import is correct
 
 class ChatScreen extends StatefulWidget {
   final String chatId;
@@ -109,10 +110,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final chat = chatService.chats.firstWhere(
       (c) => c.id == widget.chatId,
       orElse: () {
-        final currentMessages = chatService.messages;
         return ChatModel(
           id: widget.chatId,
-          name: chatService.userName ?? 'Chat',
+          name: 'Chat',
           isGroup: false,
           members: [],
           isFavorite: false,
@@ -128,6 +128,21 @@ class _ChatScreenState extends State<ChatScreen> {
         backgroundColor: Colors.grey[900],
         iconTheme: const IconThemeData(color: Colors.white),
         title: _ChatAppBarTitle(isConnected: isConnected, chat: chat),
+        // --- ADD MEMBERS BUTTON ONLY FOR GROUPS ---
+        actions: [
+          if (chat.isGroup)
+            IconButton(
+              icon: const Icon(Icons.person_add_alt_1),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => AddMembersScreen(chat: chat),
+                  ),
+                );
+              },
+            ),
+        ],
       ),
       body: Column(
         children: [
@@ -170,6 +185,8 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 }
+
+// --- APP BAR TITLE WIDGET ---
 
 class _ChatAppBarTitle extends StatelessWidget {
   final bool isConnected;
@@ -244,6 +261,8 @@ class _ChatAppBarTitle extends StatelessWidget {
     );
   }
 }
+
+// --- INPUT BAR WIDGET ---
 
 class _ChatInputBar extends StatelessWidget {
   final TextEditingController controller;

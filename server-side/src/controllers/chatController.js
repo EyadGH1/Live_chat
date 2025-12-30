@@ -272,3 +272,46 @@ export const joinGroup = async (req, res) => {
     res.status(500).json({ error: "Failed to join group" });
   }
 };
+
+
+export const addGroupMembers = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+  try {
+    const { chatId } = req.params;
+    const { newMemberIds } = req.body; // Array of user IDs to add
+
+    // Update the Chat members array
+    const chat = await Chat.findByIdAndUpdate(
+      chatId,
+      { $addToSet: { members: { $each: newMemberIds } } },
+      { new: true, session }
+    );
+
+    if (!chat) throw new Error('Chat not found');
+
+    // Create ChatMember entries so it appears in their Home Screen
+    const memberEntries = newMemberIds.map(mId => ({
+      chatId,
+      userId: mId,
+      isArchived: false,
+      isFavorite: false
+    }));
+    await ChatMember.insertMany(memberEntries, { session });
+
+    // Update User models
+    await User.updateMany(
+      { _id: { $in: newMemberIds } },
+      { $addToSet: { chats: chatId } },
+      { session }
+    );
+
+    await session.commitTransaction();
+    res.status(200).json({ message: "Members added successfully", chat });
+  } catch (err) {
+    await session.abortTransaction();
+    res.status(500).json({ error: err.message });
+  } finally {
+    session.endSession();
+  }
+};

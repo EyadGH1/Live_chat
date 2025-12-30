@@ -373,4 +373,20 @@ class ChatService extends ChangeNotifier {
       return null;
     }
   }
+
+  // add chat memeber
+  Future<bool> addMembersToGroup(String chatId, List<String> newUserIds) async {
+    try {
+      final response = await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/chats/$chatId/add-members'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'newMemberIds': newUserIds}),
+      );
+
+      return response.statusCode == 200;
+    } catch (e) {
+      print("Error adding members: $e");
+      return false;
+    }
+  }
 }
