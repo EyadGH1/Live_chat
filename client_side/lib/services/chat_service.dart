@@ -343,4 +343,34 @@ class ChatService extends ChangeNotifier {
     );
     if (response.statusCode != 200) throw Exception('Failed to reset password');
   }
+
+  // Create Group Chat
+  Future<String?> createGroup(String name, List<String> memberIds) async {
+    try {
+      final user = await _authService.getUser();
+      if (user == null) return null;
+
+      // Include the current user in the group
+      final allMembers = [...memberIds, user.id];
+
+      final response = await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/chats'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'name': name,
+          'members': allMembers,
+          'isGroup': true,
+        }),
+      );
+
+      if (response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        return data['_id']; // Return the new Chat ID
+      }
+      return null;
+    } catch (e) {
+      print("Error creating group: $e");
+      return null;
+    }
+  }
 }

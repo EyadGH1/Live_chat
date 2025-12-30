@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:namer_app/theme/app_colors.dart';
 import 'package:namer_app/helpers/InputField.dart';
 import 'package:namer_app/helpers/action_button.dart';
 import 'package:namer_app/helpers/search_bar.dart';
 import 'package:namer_app/helpers/filter_helper.dart';
+import 'package:namer_app/models/contact.dart';
+import 'package:namer_app/services/contacts_service.dart';
+import 'package:namer_app/services/chat_service.dart';
 
 class NewGroupScreen extends StatefulWidget {
   const NewGroupScreen({super.key});
@@ -16,196 +20,197 @@ class NewGroupScreen extends StatefulWidget {
 class _NewGroupScreenState extends State<NewGroupScreen> {
   final TextEditingController _groupNameController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
+  final ContactService _contactService = ContactService();
 
-  final List<Contact> _contacts = [
-    Contact(name: 'Alberto', color: const Color(0xFFD32F2F)), // Red
-    Contact(name: 'Arturo', color: const Color(0xFFF57C00)), // Orange
-    Contact(name: 'Eyad', color: const Color(0xFF388E3C)), // Green
-    Contact(name: 'Baara', color: const Color(0xFFFBC02D)), // Yellowish
-    Contact(name: 'Luis', color: const Color(0xFFE91E63)), // Pink
-    Contact(name: 'Maria', color: const Color(0xFF009688)), // Teal
-  ];
-
-  List<Contact> _foundContacts = [];
+  List<ContactModel> _allContacts = [];
+  List<ContactModel> _foundContacts = [];
+  final Set<String> _selectedUserIds = {}; // Track IDs of selected users
+  bool _isLoading = true;
+  bool _isCreating = false;
 
   @override
   void initState() {
     super.initState();
-    // Initialize the display list with everyone
-    _foundContacts = _contacts;
+    _fetchContacts();
   }
 
-  void runFilter(String enteredKeyword) {
+  Future<void> _fetchContacts() async {
+    try {
+      final contacts = await _contactService.getContacts();
+      setState(() {
+        _allContacts = contacts;
+        _foundContacts = contacts;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Failed to load contacts")));
+    }
+  }
+
+  void _runFilter(String query) {
     setState(() {
-      _foundContacts =
-          filterItems(_contacts, enteredKeyword, (contact) => contact.name);
+      _foundContacts = filterItems<ContactModel>(
+        _allContacts,
+        query,
+        (contact) => contact.contact.username,
+      );
     });
   }
 
-  @override
-  void dispose() {
-    _groupNameController.dispose();
-    _searchController.dispose();
-    super.dispose();
+  Future<void> _handleCreateGroup() async {
+    final name = _groupNameController.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Please enter a group name")));
+      return;
+    }
+    if (_selectedUserIds.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Select at least one member")));
+      return;
+    }
+
+    setState(() => _isCreating = true);
+
+    final chatId = await context.read<ChatService>().createGroup(
+          name,
+          _selectedUserIds.toList(),
+        );
+
+    if (mounted) {
+      setState(() => _isCreating = false);
+      if (chatId != null) {
+        // Success  Go to the new chat
+        context.pushReplacement('/home/chat/$chatId');
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Error creating group")));
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final selectedCount = _contacts.where((c) => c.isSelected).length;
-
     return Scaffold(
       backgroundColor: AppDarkBackground,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new,
-              size: 20, color: Colors.white),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/home'); // Fallback
-            }
-          },
-        ),
-        title: const Text(
-          'New Group',
-          style: TextStyle(
-              fontWeight: FontWeight.bold, fontSize: 20, color: Colors.white),
-        ),
+        title: const Text('New Group',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10),
-            child: Column(
+      body: _isLoading
+          ? const Center(
+              child: CircularProgressIndicator(color: AppPrimaryColor))
+          : Column(
               children: [
-                InputField(
-                  hintText: 'Group Name',
-                  icon: Icons.group_outlined,
-                  controller: _groupNameController,
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    children: [
+                      InputField(
+                        hintText: 'Group Name',
+                        icon: Icons.group_outlined,
+                        controller: _groupNameController,
+                      ),
+                      const SizedBox(height: 10),
+                      CustomSearchBar(
+                        controller: _searchController,
+                        onChanged: _runFilter,
+                        hintText: "Search contacts...",
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 10),
-                CustomSearchBar(
-                  controller: _searchController,
-                  onChanged: (value) {
-                    runFilter(value);
-                  },
+                _buildHeaderLabel(
+                    'SELECT MEMBERS (${_selectedUserIds.length})'),
+                Expanded(child: _buildContactList()),
+                _buildCreateButton(),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildHeaderLabel(String text) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.only(left: 20, top: 15, bottom: 8),
+      child: Text(text,
+          style: TextStyle(
+              color: Colors.grey[500],
+              fontSize: 12,
+              fontWeight: FontWeight.bold)),
+    );
+  }
+
+  Widget _buildContactList() {
+    if (_foundContacts.isEmpty) {
+      return const Center(
+          child: Text("No contacts found",
+              style: TextStyle(color: Colors.white54)));
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      itemCount: _foundContacts.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final contact = _foundContacts[index];
+        final isSelected = _selectedUserIds.contains(contact.contact.id);
+
+        return GestureDetector(
+          onTap: () {
+            setState(() {
+              if (isSelected) {
+                _selectedUserIds.remove(contact.contact.id);
+              } else {
+                _selectedUserIds.add(contact.contact.id);
+              }
+            });
+          },
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1E1E1E),
+              borderRadius: BorderRadius.circular(16),
+              border: isSelected
+                  ? Border.all(color: AppPrimaryColor, width: 2)
+                  : null,
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: AppPrimaryColor,
+                  child: Text(contact.contact.username[0].toUpperCase(),
+                      style: const TextStyle(color: Colors.white)),
                 ),
+                const SizedBox(width: 16),
+                Text(contact.contact.username,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold)),
+                const Spacer(),
+                if (isSelected)
+                  const Icon(Icons.check_circle, color: AppPrimaryColor),
               ],
             ),
           ),
+        );
+      },
+    );
+  }
 
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.only(left: 20, top: 15, bottom: 8),
-            child: Text(
-              'SELECT MEMBERS',
-              style: TextStyle(
-                color: Colors.grey[500],
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-
-          //List of Members
-          Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-              itemCount: _foundContacts.length,
-              separatorBuilder: (ctx, index) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final contact = _foundContacts[index];
-                return GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      contact.isSelected = !contact.isSelected;
-                    });
-                  },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E1E1E),
-                      borderRadius: BorderRadius.circular(16),
-                      border: contact.isSelected
-                          ? Border.all(color: AppPrimaryColor, width: 2)
-                          : null,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 12, horizontal: 16),
-                    child: Row(
-                      children: [
-                        // Avatar
-                        Container(
-                          width: 45,
-                          height: 45,
-                          decoration: BoxDecoration(
-                            color: contact.color,
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            contact.name.substring(0, 1).toUpperCase(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        // Name
-                        Text(
-                          contact.name,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const Spacer(),
-                        // Checkmark
-                        if (contact.isSelected)
-                          const Icon(Icons.check_circle,
-                              color: AppPrimaryColor),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-
-          // 6. Create Group Button
-          Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: ActionButton(
-              text: 'Create Group ($selectedCount)',
-              color: AppPrimaryColor,
-              onPressed: () {
-                print(
-                    "Creating group: ${_groupNameController.text} with $selectedCount members");
-                context.go('/home');
-              },
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
+  Widget _buildCreateButton() {
+    return Padding(
+      padding: const EdgeInsets.all(20.0),
+      child: ActionButton(
+        text: 'Create Group',
+        color: AppPrimaryColor,
+        isLoading: _isCreating,
+        onPressed: _handleCreateGroup,
       ),
     );
   }
-}
-
-// Simple Data Model
-class Contact {
-  final String name;
-  final Color color;
-  bool isSelected;
-
-  Contact({
-    required this.name,
-    required this.color,
-    this.isSelected = false,
-  });
 }

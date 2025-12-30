@@ -8,19 +8,32 @@ import mongoose from 'mongoose';
 
 export const createChat = async (req, res) => {
   try {
-    const { members, isGroup, name, joinCode } = req.body;
+    const { members, isGroup, name } = req.body;
 
-    if (!members || members.length < 2) return res.status(400).json({ error: 'At least 2 members required.' });
+    if (!members || members.length < 2) 
+      return res.status(400).json({ error: 'At least 2 members required.' });
 
-    let finalJoinCode = isGroup && !joinCode ? crypto.randomBytes(3).toString('hex') : joinCode;
+    let joinCode = isGroup ? crypto.randomBytes(3).toString('hex') : null;
 
+    //Chat document
     const chat = await Chat.create({
       members,
       isGroup: isGroup || false,
       name: isGroup ? name : null,
-      joinCode: isGroup ? finalJoinCode : null
+      joinCode
     });
 
+    //  Create ChatMember entries for every member
+    // This is what allows them to see the chat in their list
+    const memberEntries = members.map(mId => ({
+      chatId: chat._id,
+      userId: mId,
+      isArchived: false,
+      isFavorite: false
+    }));
+    await ChatMember.insertMany(memberEntries);
+
+    // Update the user documents
     await User.updateMany(
       { _id: { $in: members } },
       { $addToSet: { chats: chat._id } }
@@ -28,6 +41,7 @@ export const createChat = async (req, res) => {
 
     return res.status(201).json(chat);
   } catch (err) {
+    console.error(err);
     res.status(500).json({ error: 'Failed to create chat.' });
   }
 };
