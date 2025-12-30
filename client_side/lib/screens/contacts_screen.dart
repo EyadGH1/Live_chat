@@ -361,11 +361,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
                             return ContactTile(
                               contact: contact,
                               onChat: () => _startChatWithContact(contact),
-                              onToggleFavorite: () =>
-                                  _handleToggleFavorite(contact),
+                              onToggleFavorite: () => _handleToggleFavorite(contact),
                               onDelete: () => _confirmDelete(context, contact),
-                              onMore: () =>
-                                  _showContactOptions(context, contact),
+                              onMore: () => _showContactOptions(context, contact),
+                              onLongPress: () => _showContactOptions(context, contact), // AGREGAR ESTA LÍNEA
                             );
                           },
                         ),

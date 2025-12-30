@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../models/chat.dart';
 import '../theme/app_colors.dart';
+import '../services/chat_service.dart';
 
 class ChatTile extends StatelessWidget {
   final ChatModel chat;
@@ -10,7 +12,7 @@ class ChatTile extends StatelessWidget {
   final VoidCallback onToggleArchive;
   final VoidCallback onDelete;
   final VoidCallback onMore;
-  final VoidCallback? onLongPress; // Added this back
+  final VoidCallback? onLongPress;
 
   const ChatTile({
     super.key,
@@ -23,25 +25,50 @@ class ChatTile extends StatelessWidget {
     this.onLongPress,
   });
 
+  String _formatMessageTime(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final messageDate = DateTime(date.year, date.month, date.day);
+    final difference = today.difference(messageDate).inDays;
+
+    if (difference == 0) {
+      return DateFormat('hh:mm a').format(date);
+    } else if (difference < 7) {
+      return DateFormat('EEEE').format(date);
+    } else {
+      return DateFormat('yyyy-MM-dd').format(date);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isLargeScreen = MediaQuery.of(context).size.width > 500;
     final lastMsg = chat.lastMessage;
 
+    final chatService = context.watch<ChatService>();
+    final myId = chatService.userId ?? '';
+    bool isOnline = false;
+
+    if (!chat.isGroup) {
+      final partner = chat.getChatPartner(myId);
+      if (partner != null) {
+        isOnline = chatService.userPresence[partner.id] ?? false;
+      }
+    }
+
     return Dismissible(
       key: Key('chat_tile_${chat.id}'),
-      // Swipe Right = Favorite | Swipe Left = Archive
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
           onToggleFavorite();
         } else {
           onToggleArchive();
         }
-        return false; // Prevent tile from disappearing until list refreshes
+        return false;
       },
       background: _buildSwipeBackground(
-        color: Colors.yellow.withOpacity(0.8),
-        icon: chat.isFavorite ? Icons.star_border : Icons.star,
+        color: Colors.teal.withOpacity(0.8),
+        icon: chat.isFavorite ? Icons.push_pin_outlined : Icons.push_pin,
         alignment: Alignment.centerLeft,
       ),
       secondaryBackground: _buildSwipeBackground(
@@ -59,10 +86,10 @@ class ChatTile extends StatelessWidget {
         ),
         child: ListTile(
           onTap: onTap,
-          onLongPress: onLongPress, // Fixed: Added listener here
+          onLongPress: onLongPress,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          leading: _buildAvatar(),
+          leading: _buildAvatar(isOnline),
           title: _buildTitle(lastMsg),
           subtitle: _buildSubtitle(lastMsg),
           trailing: _buildTrailing(isLargeScreen),
@@ -71,9 +98,7 @@ class ChatTile extends StatelessWidget {
     );
   }
 
-  // --- UI Sub-Widgets ---
-
-  Widget _buildAvatar() {
+  Widget _buildAvatar(bool isOnline) {
     return Stack(
       children: [
         CircleAvatar(
@@ -85,19 +110,18 @@ class ChatTile extends StatelessWidget {
                   fontSize: 20,
                   fontWeight: FontWeight.bold)),
         ),
-        if (chat.unreadCount > 0)
+        if (!chat.isGroup)
           Positioned(
             right: 0,
-            top: 0,
+            bottom: 0,
             child: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: const BoxDecoration(
-                  color: AppPrimaryColor, shape: BoxShape.circle),
-              child: Text('${chat.unreadCount}',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold)),
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                color: isOnline ? AppSuccessColor : Colors.grey,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppDarkBackground, width: 2),
+              ),
             ),
           ),
       ],
@@ -118,7 +142,7 @@ class ChatTile extends StatelessWidget {
         ),
         if (lastMsg != null)
           Text(
-            DateFormat('hh:mm a').format(lastMsg.createdAt),
+            _formatMessageTime(lastMsg.createdAt), 
             style:
                 TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 12),
           ),
@@ -148,7 +172,7 @@ class ChatTile extends StatelessWidget {
               ),
             ),
           if (chat.isFavorite)
-            const Icon(Icons.star, color: Colors.yellow, size: 14),
+            const Icon(Icons.push_pin, color: Colors.tealAccent, size: 14),
           if (chat.isArchived)
             const Icon(Icons.archive, color: Colors.blue, size: 14),
         ],
@@ -157,27 +181,44 @@ class ChatTile extends StatelessWidget {
   }
 
   Widget _buildTrailing(bool isLargeScreen) {
-    if (isLargeScreen) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-              icon: Icon(chat.isFavorite ? Icons.star : Icons.star_border,
-                  color: Colors.yellow),
-              onPressed: onToggleFavorite),
-          IconButton(
-              icon: Icon(chat.isArchived ? Icons.unarchive : Icons.archive,
-                  color: Colors.blue),
-              onPressed: onToggleArchive),
-          IconButton(
-              icon: const Icon(Icons.delete_outline, color: AppErrorColor),
-              onPressed: onDelete),
-        ],
-      );
-    }
-    return IconButton(
-      icon: const Icon(Icons.more_vert, color: Colors.white70),
-      onPressed: onMore,
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (isLargeScreen)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                  icon: Icon(
+                      chat.isFavorite ? Icons.push_pin : Icons.push_pin_outlined,
+                      color: Colors.tealAccent),
+                  onPressed: onToggleFavorite),
+              IconButton(
+                  icon: Icon(chat.isArchived ? Icons.unarchive : Icons.archive,
+                      color: Colors.blue),
+                  onPressed: onToggleArchive),
+              IconButton(
+                  icon: const Icon(Icons.delete_outline, color: AppErrorColor),
+                  onPressed: onDelete),
+            ],
+          ),
+        if (chat.unreadCount > 0)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: AppPrimaryColor,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '${chat.unreadCount}',
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold),
+            ),
+          ),
+      ],
     );
   }
 
