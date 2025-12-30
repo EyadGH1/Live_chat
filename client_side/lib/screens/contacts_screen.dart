@@ -215,7 +215,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
               ),
               const SizedBox(width: 12),
               ActionButton(
-                width: 80,
+                width: 100,
                 color: AppPrimaryColor,
                 text: 'Send',
                 isLoading: _isSendingRequest,
