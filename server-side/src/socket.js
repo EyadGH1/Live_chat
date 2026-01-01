@@ -45,7 +45,7 @@ export const initializeSocket = (io) => {
 
         socket.on('send_message', async (data) => {
             try {
-                const { chatId, senderId, text } = data;
+                const { chatId, senderId, text, imageUrl } = data;
 
                 const chat = await Chat.findById(chatId);
                 const recipient = chat.members.find(m => m.toString() !== senderId);
@@ -56,6 +56,7 @@ export const initializeSocket = (io) => {
                     chat: chatId,
                     sender: senderId,
                     text: text,
+                    imageUrl: imageUrl,
                     status: initialStatus,
                     createdAt: new Date()
                 });
@@ -74,6 +75,7 @@ export const initializeSocket = (io) => {
                         chatId: chatId,
                         sender: senderId,
                         text: savedMessage.text,
+                        imageUrl: savedMessage.imageUrl,
                         status: savedMessage.status,
                         createdAt: savedMessage.createdAt
                     };

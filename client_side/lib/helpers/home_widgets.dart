@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:namer_app/models/chat.dart';
 import 'package:namer_app/theme/app_colors.dart';
-import 'package:provider/provider.dart';
-import 'package:namer_app/services/chat_service.dart';
 
 class SectionHeader extends StatelessWidget {
   final String title;

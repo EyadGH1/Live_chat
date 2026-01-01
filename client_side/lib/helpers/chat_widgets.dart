@@ -4,6 +4,7 @@ import 'package:namer_app/theme/app_colors.dart';
 class MessageBubble extends StatelessWidget {
   final bool isMe;
   final String message;
+  final String? imageUrl;
   final String time;
   final String status;
   final VoidCallback? onLongPress;
@@ -12,6 +13,7 @@ class MessageBubble extends StatelessWidget {
     super.key,
     required this.isMe,
     required this.message,
+    this.imageUrl,
     required this.time,
     required this.status,
     this.onLongPress,
@@ -40,26 +42,52 @@ class MessageBubble extends StatelessWidget {
           crossAxisAlignment:
               isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              padding: const EdgeInsets.all(12),
-              constraints: BoxConstraints(
-                  maxWidth: MediaQuery.of(context).size.width * 0.75),
-              decoration: BoxDecoration(
-                color: isMe ? AppPrimaryColor : Colors.grey[800],
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(16),
-                  topRight: const Radius.circular(16),
-                  bottomLeft: isMe ? const Radius.circular(16) : Radius.zero,
-                  bottomRight: isMe ? Radius.zero : const Radius.circular(16),
+            if (imageUrl != null && imageUrl!.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                constraints: BoxConstraints(
+                    maxWidth: MediaQuery.of(context).size.width * 0.7),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.network(
+                    imageUrl!,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return const Padding(
+                        padding: EdgeInsets.all(20.0),
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      );
+                    },
+                    errorBuilder: (context, error, stackTrace) => Container(
+                      padding: const EdgeInsets.all(20),
+                      color: Colors.grey[800],
+                      child: const Icon(Icons.broken_image, color: Colors.white54),
+                    ),
+                  ),
                 ),
               ),
-              child: Text(
-                message,
-                style: const TextStyle(
-                    color: Colors.white, fontSize: 15, height: 1.3),
+            if (message.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                padding: const EdgeInsets.all(12),
+                constraints: BoxConstraints(
+                    maxWidth: MediaQuery.of(context).size.width * 0.75),
+                decoration: BoxDecoration(
+                  color: isMe ? AppPrimaryColor : Colors.grey[800],
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(16),
+                    topRight: const Radius.circular(16),
+                    bottomLeft: isMe ? const Radius.circular(16) : Radius.zero,
+                    bottomRight: isMe ? Radius.zero : const Radius.circular(16),
+                  ),
+                ),
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 15, height: 1.3),
+                ),
               ),
-            ),
             Padding(
               padding: EdgeInsets.only(
                   left: isMe ? 0 : 20, right: isMe ? 20 : 0, bottom: 8),
