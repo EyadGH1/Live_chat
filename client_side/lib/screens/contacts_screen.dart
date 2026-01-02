@@ -249,7 +249,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
   void _showContactOptions(BuildContext context, ContactModel contact) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppDarkBackground,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) => SafeArea(
@@ -286,7 +286,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppDarkBackground,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         title:
             const Text("Delete Contact", style: TextStyle(color: Colors.white)),
         content: Text("Remove ${contact.contact.username} from contacts?",
@@ -325,7 +325,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppDarkBackground,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20.0),
