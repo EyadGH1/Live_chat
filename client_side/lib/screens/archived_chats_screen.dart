@@ -62,9 +62,7 @@ class ArchivedChatsScreen extends StatelessWidget {
     final archivedChats = chatService.chats.where((c) => c.isArchived).toList();
 
     return Scaffold(
-      backgroundColor: AppDarkBackground,
       appBar: AppBar(
-        backgroundColor: AppDarkBackground,
         elevation: 0,
         title: const Text('Archived', style: TextStyle(color: Colors.white)),
         iconTheme: const IconThemeData(color: Colors.white),

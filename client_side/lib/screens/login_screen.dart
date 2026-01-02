@@ -85,7 +85,6 @@ class LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppDarkBackground,
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 30.0, vertical: 60.0),
         child: Column(
@@ -115,10 +114,10 @@ class LoginScreenState extends State<LoginScreen> {
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: () => context.go('/forgot-password'),
-                child: const Text(
+                child: Text(
                   'I forgot my password',
                   style: TextStyle(
-                    color: Colors.white70,
+                    color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
                     fontSize: 14,
                     decoration:
                         TextDecoration.underline, // Added teammate's underline

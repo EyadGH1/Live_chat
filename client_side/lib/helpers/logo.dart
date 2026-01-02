@@ -28,14 +28,14 @@ class LiveChatLogo extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        const Text(
-          'LiveChat',
-          style: TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
+        Text(
+            'LiveChat',
+            style: TextStyle(
+              fontSize: 30,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).textTheme.displayLarge?.color,
+            ),
           ),
-        ),
       ],
     );
   }

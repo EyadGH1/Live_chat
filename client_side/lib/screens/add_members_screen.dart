@@ -95,7 +95,6 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppDarkBackground,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,

@@ -1,3 +1,5 @@
+// lib/screens/contacts_screen.dart
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -33,7 +35,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
   void initState() {
     super.initState();
     _loadInitialData();
-    // Auto-refresh pending count and contacts every 10 seconds
     _refreshTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
       _loadPendingCount();
       _silentReloadContacts();
@@ -47,8 +48,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
     _usernameController.dispose();
     super.dispose();
   }
-
-  // Logic Methods
 
   Future<void> _loadInitialData() async {
     await Future.wait([_loadContacts(), _loadPendingCount()]);
@@ -94,7 +93,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
       if (mounted && _pendingCount != requests.length) {
         setState(() => _pendingCount = requests.length);
       }
-    } catch (e) {/* Fail silently */}
+    } catch (e) {}
   }
 
   void _onSearchChanged(String query) {
@@ -150,16 +149,16 @@ class _ContactsScreenState extends State<ContactsScreen> {
     );
   }
 
-  // --- UI Builders ---
-
   Widget _buildHeader() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        const Text(
+        Text(
           'Contacts',
           style: TextStyle(
-              color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+              color: Theme.of(context).textTheme.titleLarge?.color,
+              fontSize: 28,
+              fontWeight: FontWeight.bold),
         ),
         if (_pendingCount > 0)
           GestureDetector(
@@ -192,15 +191,23 @@ class _ContactsScreenState extends State<ContactsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.08),
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Add Contact',
-              style:
-                  TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+          Text('Add Contact',
+              style: TextStyle(
+                  color: Theme.of(context).textTheme.titleMedium?.color,
+                  fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -208,7 +215,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
                 child: InputField(
                   hintText: 'Enter username',
                   controller: _usernameController,
-                  fillColor: AppDarkBackground,
                   icon: Icons.person_search,
                   onSubmitted: _sendContactRequest,
                 ),
@@ -231,20 +237,19 @@ class _ContactsScreenState extends State<ContactsScreen> {
   Widget _buildListHeader() {
     return Row(
       children: [
-        const Text('All Contacts',
+        Text('All Contacts',
             style: TextStyle(
-                color: Colors.white70,
+                color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7),
                 fontSize: 14,
                 fontWeight: FontWeight.w600)),
         const SizedBox(width: 8),
         Text('— ${_filteredContacts.length}',
-            style:
-                TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 14)),
+            style: TextStyle(
+                color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.4),
+                fontSize: 14)),
       ],
     );
   }
-
-  // Modal & Dialogs
 
   void _showContactOptions(BuildContext context, ContactModel contact) {
     showModalBottomSheet(
@@ -261,7 +266,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   color: Colors.yellow),
               title: Text(
                   contact.isFavorite ? 'Remove Favorite' : 'Mark Favorite',
-                  style: const TextStyle(color: Colors.white)),
+                  style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color)),
               onTap: () {
                 Navigator.pop(context);
                 _handleToggleFavorite(contact);
@@ -287,10 +292,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        title:
-            const Text("Delete Contact", style: TextStyle(color: Colors.white)),
+        title: Text("Delete Contact",
+            style: TextStyle(color: Theme.of(context).textTheme.titleLarge?.color)),
         content: Text("Remove ${contact.contact.username} from contacts?",
-            style: const TextStyle(color: Colors.white70)),
+            style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7))),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
@@ -325,7 +330,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20.0),
@@ -364,7 +368,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                               onToggleFavorite: () => _handleToggleFavorite(contact),
                               onDelete: () => _confirmDelete(context, contact),
                               onMore: () => _showContactOptions(context, contact),
-                              onLongPress: () => _showContactOptions(context, contact), // AGREGAR ESTA LÍNEA
+                              onLongPress: () => _showContactOptions(context, contact),
                             );
                           },
                         ),

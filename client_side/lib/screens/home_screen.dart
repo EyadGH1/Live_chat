@@ -69,7 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final chatService = context.read<ChatService>();
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppDarkBackground,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) => SafeArea(
@@ -80,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
               leading: Icon(chat.isFavorite ? Icons.push_pin : Icons.push_pin_outlined,
                   color: Colors.tealAccent),
               title: Text(chat.isFavorite ? 'Unpin Chat' : 'Pin Chat',
-                  style: const TextStyle(color: Colors.white)),
+                  style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color)),
               onTap: () {
                 chatService.updateChatStatus(
                     chat.id, {'isFavorite': !chat.isFavorite});
@@ -181,7 +181,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final displayChats = _getSortedChats(activeChats);
 
     return Scaffold(
-      backgroundColor: AppDarkBackground,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20.0),
