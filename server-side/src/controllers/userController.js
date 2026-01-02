@@ -132,6 +132,8 @@ export const loginUser = async (req, res) => {
         id: user._id,
         username: user.username,
         email: user.email,
+        displayName: user.displayName,
+        profilePicture: user.profilePicture,
       },
     });
   } catch (err) {
@@ -234,6 +236,26 @@ export const resendVerificationEmail = async (req, res) => {
     res.status(200).json({
       message: "Verification email sent again",
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+export const updateProfile = async (req, res) => {
+  try {
+    const { userId, displayName, profilePicture } = req.body;
+    const updatedUser = await User.findByIdAndUpdate(
+      userId,
+      { displayName, profilePicture },
+      { new: true }
+    ).select('-password');
+
+    const io = req.app.get('io'); 
+    if (io) {
+      io.emit('user_profile_updated', updatedUser);
+    }
+
+    res.json(updatedUser);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

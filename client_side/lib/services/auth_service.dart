@@ -12,24 +12,29 @@ class AuthService {
   static const String _keyId = 'user_id';
   static const String _keyUsername = 'username';
   static const String _keyEmail = 'email';
+  static const String _keyDisplayName = 'display_name'; 
+  static const String _keyProfilePic = 'profile_picture'; 
 
-  // Save user data from User model
   Future<void> saveUser(User user) async {
     try {
       await _storage.write(key: _keyId, value: user.id);
       await _storage.write(key: _keyUsername, value: user.username);
       await _storage.write(key: _keyEmail, value: user.email);
+      // ✨ Guardamos lo nuevo:
+      await _storage.write(key: _keyDisplayName, value: user.displayName ?? "");
+      await _storage.write(key: _keyProfilePic, value: user.profilePicture ?? "");
     } catch (e) {
       print("Error saving user data: $e");
     }
   }
 
-  // Get user as User object
   Future<User?> getUser() async {
     try {
       final id = await _storage.read(key: _keyId);
       final username = await _storage.read(key: _keyUsername);
       final email = await _storage.read(key: _keyEmail);
+      final displayName = await _storage.read(key: _keyDisplayName); 
+      final profilePic = await _storage.read(key: _keyProfilePic); 
 
       if (id == null || username == null || email == null) {
         return null;
@@ -39,6 +44,8 @@ class AuthService {
         id: id,
         username: username,
         email: email,
+        displayName: displayName, 
+        profilePicture: profilePic,
       );
     } catch (e) {
       print("Error reading user data: $e");
@@ -46,18 +53,15 @@ class AuthService {
     }
   }
 
-  // Get just the user ID (common use case)
   Future<String?> getUserId() async {
     return await _storage.read(key: _keyId);
   }
 
-  // Check if logged in
   Future<bool> isLoggedIn() async {
     final id = await _storage.read(key: _keyId);
     return id != null;
   }
 
-  // Clear user data
   Future<void> clearUserData() async {
     await _storage.deleteAll();
   }

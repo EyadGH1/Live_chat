@@ -98,12 +98,11 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppDarkBackground,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text('New Group',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: Text('New Group',
+            style: TextStyle(color: Theme.of(context).appBarTheme.foregroundColor, fontWeight: FontWeight.bold)),
       ),
       body: _isLoading
           ? const Center(
@@ -176,7 +175,7 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF1E1E1E),
+              color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(16),
               border: isSelected
                   ? Border.all(color: AppPrimaryColor, width: 2)
@@ -191,8 +190,8 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
                 ),
                 const SizedBox(width: 16),
                 Text(contact.contact.username,
-                    style: const TextStyle(
-                        color: Colors.white,
+                    style: TextStyle(
+                        color: Theme.of(context).textTheme.titleMedium?.color,
                         fontSize: 16,
                         fontWeight: FontWeight.bold)),
                 const Spacer(),

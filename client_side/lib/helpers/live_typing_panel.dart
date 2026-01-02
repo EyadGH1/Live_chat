@@ -151,8 +151,8 @@ class _LiveTypingPanelState extends State<LiveTypingPanel> {
               controller: _textScrollController,
               child: Text(
                 currentDraft,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: Theme.of(context).textTheme.bodyLarge?.color,
                   fontSize: 14,
                   height: 1.4,
                 ),

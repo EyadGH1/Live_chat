@@ -48,8 +48,15 @@ class ContactTile extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.08),
+          color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: ListTile(
           onTap: onChat,
@@ -67,9 +74,11 @@ class ContactTile extends StatelessWidget {
           title: Row(
             children: [
               Text(
-                contact.contact.username,
-                style: const TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.w600),
+                contact.contact.displayName ?? contact.contact.username,
+                style: TextStyle(
+                  color: Theme.of(context).textTheme.titleMedium?.color,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               if (contact.isFavorite) ...[
                 const SizedBox(width: 6),
@@ -78,9 +87,13 @@ class ContactTile extends StatelessWidget {
             ],
           ),
           subtitle: Text(
-            contact.contact.email,
-            style:
-                TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 12),
+            contact.contact.displayName != null 
+                ? "@${contact.contact.username} • ${contact.contact.email}"
+                : contact.contact.email,
+            style: TextStyle(
+              color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.5),
+              fontSize: 12,
+            ),
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -101,7 +114,7 @@ class ContactTile extends StatelessWidget {
                 IconButton(
                   icon: Icon(
                     contact.isFavorite ? Icons.star : Icons.star_border,
-                    color: contact.isFavorite ? Colors.yellow : Colors.white70,
+                    color: contact.isFavorite ? Colors.yellow : Colors.grey,
                   ),
                   onPressed: onToggleFavorite,
                 ),

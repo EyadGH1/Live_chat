@@ -27,20 +27,23 @@ class InputField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return TextField(
       controller: controller,
       obscureText: isPassword,
-      style: const TextStyle(color: Colors.white),
+      // ✨ El color del texto ahora sigue al tema
+      style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
       onSubmitted: (_) => onSubmitted?.call(),
       decoration: InputDecoration(
         hintText: hintText,
         hintStyle: TextStyle(
-          color: Colors.white.withOpacity(0.4),
+          color: Theme.of(context).hintColor,
         ),
         filled: true,
-        fillColor: fillColor ?? Colors.white.withOpacity(0.08),
-        prefixIcon:
-            icon != null ? Icon(icon, color: Colors.deepPurple) : null,
+        fillColor: fillColor ??
+            (isDark ? Colors.white.withOpacity(0.08) : Colors.grey[200]),
+        prefixIcon: icon != null ? Icon(icon, color: Colors.deepPurple) : null,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(borderRadius),
           borderSide: BorderSide.none,

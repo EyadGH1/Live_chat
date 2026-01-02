@@ -80,35 +80,49 @@ class ChatTile extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
           color: chat.unreadCount > 0
-              ? AppPrimaryColor.withOpacity(0.05)
-              : Colors.white.withOpacity(0.05),
+              ? AppPrimaryColor.withOpacity(0.1)
+              : Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: ListTile(
           onTap: onTap,
           onLongPress: onLongPress,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          leading: _buildAvatar(isOnline),
-          title: _buildTitle(lastMsg),
-          subtitle: _buildSubtitle(lastMsg),
-          trailing: _buildTrailing(isLargeScreen),
+          leading: _buildAvatar(context, isOnline),
+          title: _buildTitle(context, lastMsg),
+          subtitle: _buildSubtitle(context, lastMsg),
+          trailing: _buildTrailing(context, isLargeScreen),
         ),
       ),
     );
   }
 
-  Widget _buildAvatar(bool isOnline) {
+  Widget _buildAvatar(BuildContext context, bool isOnline) {
+    final partner = chat.getChatPartner(context.read<ChatService>().userId ?? '');
+    
     return Stack(
       children: [
         CircleAvatar(
           radius: 28,
           backgroundColor: AppPrimaryColor,
-          child: Text(chat.name[0].toUpperCase(),
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold)),
+          backgroundImage: (partner?.profilePicture != null && partner!.profilePicture!.isNotEmpty)
+              ? NetworkImage(partner.profilePicture!)
+              : null,
+          child: (partner?.profilePicture == null || partner!.profilePicture!.isEmpty)
+              ? Text(chat.name[0].toUpperCase(),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold))
+              : null,
         ),
         if (!chat.isGroup)
           Positioned(
@@ -120,7 +134,8 @@ class ChatTile extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isOnline ? AppSuccessColor : Colors.grey,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppDarkBackground, width: 2),
+                border: Border.all(
+                    color: Theme.of(context).scaffoldBackgroundColor, width: 2),
               ),
             ),
           ),
@@ -128,29 +143,34 @@ class ChatTile extends StatelessWidget {
     );
   }
 
-  Widget _buildTitle(LastMessage? lastMsg) {
+  Widget _buildTitle(BuildContext context, LastMessage? lastMsg) {
     return Row(
       children: [
         Expanded(
           child: Text(chat.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  color: Colors.white,
+              style: TextStyle(
+                  color: Theme.of(context).textTheme.titleMedium?.color,
                   fontWeight: FontWeight.bold,
                   fontSize: 16)),
         ),
         if (lastMsg != null)
           Text(
-            _formatMessageTime(lastMsg.createdAt), 
-            style:
-                TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 12),
+            _formatMessageTime(lastMsg.createdAt),
+            style: TextStyle(
+                color: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.color
+                    ?.withOpacity(0.5),
+                fontSize: 12),
           ),
       ],
     );
   }
 
-  Widget _buildSubtitle(LastMessage? lastMsg) {
+  Widget _buildSubtitle(BuildContext context, LastMessage? lastMsg) {
     return Padding(
       padding: const EdgeInsets.only(top: 4.0),
       child: Row(
@@ -168,7 +188,12 @@ class ChatTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    color: Colors.white.withOpacity(0.6), fontSize: 14),
+                    color: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.color
+                        ?.withOpacity(0.6),
+                    fontSize: 14),
               ),
             ),
           if (chat.isFavorite)
@@ -180,7 +205,7 @@ class ChatTile extends StatelessWidget {
     );
   }
 
-  Widget _buildTrailing(bool isLargeScreen) {
+  Widget _buildTrailing(BuildContext context, bool isLargeScreen) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.end,
