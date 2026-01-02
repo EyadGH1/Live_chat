@@ -11,7 +11,8 @@ const MessageSchema = new mongoose.Schema({
     ref: 'User',
     required: true
   },
-  text: { type: String, required: true },
+  text: { type: String },
+  imageUrl: { type: String },
   status: { 
     type: String, 
     enum: ['sent', 'delivered', 'seen'], 

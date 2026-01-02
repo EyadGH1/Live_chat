@@ -1,11 +1,13 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
 import '../services/chat_service.dart';
 import '../theme/app_colors.dart';
 import '../helpers/chat_widgets.dart';
 import '../helpers/live_typing_panel.dart';
 import '../models/chat.dart';
-import 'add_members_screen.dart'; // Ensure this import is correct
+import 'add_members_screen.dart';
 
 class ChatScreen extends StatefulWidget {
   final String chatId;
@@ -72,6 +74,20 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _pickAndSendImage(ChatService chatService) async {
+    final picker = ImagePicker();
+    final XFile? pickedFile =
+        await picker.pickImage(source: ImageSource.gallery);
+
+    if (pickedFile != null) {
+      final imageUrl = await chatService.uploadImage(File(pickedFile.path));
+
+      if (imageUrl != null) {
+        chatService.sendMessage(widget.chatId, "", imageUrl: imageUrl);
+      }
+    }
+  }
+
   void _showDeleteDialog(BuildContext context, String messageId) {
     showDialog(
       context: context,
@@ -123,14 +139,14 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           TextButton(
             onPressed: () async {
-              Navigator.pop(dialogContext); // Close dialog first
+              Navigator.pop(dialogContext);
 
               final chatService = context.read<ChatService>();
               final success = await chatService.leaveGroup(widget.chatId);
 
               if (mounted) {
                 if (success) {
-                  Navigator.pop(context); // Exit chat screen
+                  Navigator.pop(context);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Left group successfully'),
@@ -186,7 +202,6 @@ class _ChatScreenState extends State<ChatScreen> {
         backgroundColor: Colors.grey[900],
         iconTheme: const IconThemeData(color: Colors.white),
         title: _ChatAppBarTitle(isConnected: isConnected, chat: chat),
-        // --- ADD MEMBERS BUTTON ONLY FOR GROUPS ---
         actions: [
           if (chat.isGroup)
             PopupMenuButton<String>(
@@ -253,6 +268,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 return MessageBubble(
                   isMe: isMe,
                   message: msg.text,
+                  imageUrl: msg.imageUrl,
                   time: msg.timestamp,
                   status: msg.status,
                   onLongPress:
@@ -267,14 +283,13 @@ class _ChatScreenState extends State<ChatScreen> {
             onChanged: (text) =>
                 chatService.sendTypingUpdate(widget.chatId, text),
             onSend: () => _sendMessageAction(chatService),
+            onAdd: () => _pickAndSendImage(chatService),
           ),
         ],
       ),
     );
   }
 }
-
-// --- APP BAR TITLE WIDGET ---
 
 class _ChatAppBarTitle extends StatelessWidget {
   final bool isConnected;
@@ -350,17 +365,18 @@ class _ChatAppBarTitle extends StatelessWidget {
   }
 }
 
-// --- INPUT BAR WIDGET ---
-
 class _ChatInputBar extends StatelessWidget {
   final TextEditingController controller;
   final Function(String) onChanged;
   final VoidCallback onSend;
+  final VoidCallback onAdd;
 
-  const _ChatInputBar(
-      {required this.controller,
-      required this.onChanged,
-      required this.onSend});
+  const _ChatInputBar({
+    required this.controller,
+    required this.onChanged,
+    required this.onSend,
+    required this.onAdd,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -369,6 +385,12 @@ class _ChatInputBar extends StatelessWidget {
       color: Colors.grey[900],
       child: Row(
         children: [
+          IconButton(
+            icon: const Icon(Icons.add_circle_outline,
+                color: AppPrimaryColor, size: 28),
+            onPressed: onAdd,
+          ),
+          const SizedBox(width: 4),
           Expanded(
             child: TextField(
               controller: controller,

@@ -7,6 +7,7 @@ import '../api_config.dart';
 import 'auth_service.dart';
 import '../models/chat.dart';
 import 'dart:async';
+import 'dart:io';
 
 class ChatService extends ChangeNotifier {
   IO.Socket? socket;
@@ -282,12 +283,32 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  void sendMessage(String chatId, String text) {
+  Future<String?> uploadImage(File imageFile) async {
+    try {
+      final url = Uri.parse('${ApiConfig.baseUrl}/messages/upload');
+      final request = http.MultipartRequest('POST', url)
+        ..files.add(await http.MultipartFile.fromPath('image', imageFile.path));
+
+      final response = await request.send();
+      if (response.statusCode == 200) {
+        final responseData = await response.stream.bytesToString();
+        final data = jsonDecode(responseData);
+        return data['imageUrl'];
+      }
+      return null;
+    } catch (e) {
+      print("Error uploading image: $e");
+      return null;
+    }
+  }
+
+  void sendMessage(String chatId, String text, {String? imageUrl}) {
     if (socket == null || userId == null) return;
     socket!.emit('send_message', {
       'chatId': chatId,
       'senderId': userId,
       'text': text,
+      'imageUrl': imageUrl,
     });
   }
 

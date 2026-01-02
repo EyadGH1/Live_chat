@@ -2,6 +2,7 @@ class MessageModel {
   final String id;
   final String senderId;
   final String text;
+  final String imageUrl;
   final String timestamp; // For display
   final String rawTimestamp; // For pagination
   String status;
@@ -10,6 +11,7 @@ class MessageModel {
     required this.id,
     required this.senderId,
     required this.text,
+    required this.imageUrl,
     required this.timestamp,
     required this.rawTimestamp,
     required this.status,
@@ -21,6 +23,7 @@ class MessageModel {
       id: (json['_id'] ?? '').toString(),
       senderId: (json['sender'] ?? json['senderId'] ?? '').toString(),
       text: (json['text'] ?? '').toString(),
+      imageUrl: (json['imageUrl'] ?? '').toString(),
       status: (json['status'] ?? 'sent').toString(),
       rawTimestamp: rawDate,
       timestamp: rawDate.isNotEmpty
