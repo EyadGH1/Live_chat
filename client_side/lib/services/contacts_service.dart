@@ -26,7 +26,7 @@ class ContactService {
 
       final responseBody = jsonDecode(response.body);
 
-      if (response.statusCode == 201) {
+      if (response.statusCode == 200 || response.statusCode == 201) {
         return responseBody['message'] ?? 'Contact request sent';
       } else if (response.statusCode == 400) {
         // Handle specific error cases

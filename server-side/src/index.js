@@ -33,6 +33,8 @@ const io = new Server(server, {
   transports: ['websocket', 'polling'] 
 });
 
+app.set('socketio', io);
+
 console.log("Loaded URI:", process.env.MONGO_URI);
 
 connectDB();

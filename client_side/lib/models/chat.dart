@@ -4,6 +4,7 @@ class ChatModel {
   final String id;
   final String name;
   final bool isGroup;
+  bool isMessagingDisabled;
   final String? joinCode;
   final List<User> members;
   LastMessage? lastMessage;
@@ -17,6 +18,7 @@ class ChatModel {
     required this.id,
     required this.name,
     required this.isGroup,
+    this.isMessagingDisabled = false,
     this.joinCode,
     required this.members,
     this.lastMessage,
