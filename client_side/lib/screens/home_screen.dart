@@ -11,7 +11,7 @@ import 'package:namer_app/services/chat_service.dart';
 import 'package:namer_app/theme/app_colors.dart';
 import 'create_group.dart';
 import 'archived_chats_screen.dart';
-import '../helpers/chat_tile.dart'; // Ensure this exists
+import '../helpers/chat_tile.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -23,8 +23,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
   final HomepageService _homepageService = HomepageService();
-
-  List<ChatModel> _filteredChats = [];
   bool _isLoading = true;
 
   @override
@@ -42,10 +40,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final chats = await _homepageService.getUserChats();
       if (mounted) {
         context.read<ChatService>().setInitialChats(chats);
-        setState(() {
-          _filteredChats = chats.where((c) => !c.isArchived).toList();
-          _isLoading = false;
-        });
+        setState(() => _isLoading = false);
       }
     } catch (e) {
       if (mounted) {
@@ -53,16 +48,6 @@ class _HomeScreenState extends State<HomeScreen> {
         _showSnackBar('Failed to load chats: $e', isError: true);
       }
     }
-  }
-
-  void _onSearchChanged(String value) {
-    final allChats =
-        context.read<ChatService>().chats.where((c) => !c.isArchived).toList();
-
-    setState(() {
-      _filteredChats =
-          filterItems<ChatModel>(allChats, value, (chat) => chat.name);
-    });
   }
 
   void _showChatOptions(BuildContext context, ChatModel chat) {
@@ -77,7 +62,8 @@ class _HomeScreenState extends State<HomeScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(chat.isFavorite ? Icons.push_pin : Icons.push_pin_outlined,
+              leading: Icon(
+                  chat.isFavorite ? Icons.push_pin : Icons.push_pin_outlined,
                   color: Colors.tealAccent),
               title: Text(chat.isFavorite ? 'Unpin Chat' : 'Pin Chat',
                   style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color)),
@@ -142,13 +128,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final favorites = chats.where((c) => c.isFavorite).toList();
     final regular = chats.where((c) => !c.isFavorite).toList();
 
-    // Helper to sort by updatedAt
     void sortByDate(List<ChatModel> list) {
       list.sort((a, b) {
+        // Use lastMessage date, or updatedAt, or current time for new chats
         DateTime dateA =
-            a.lastMessage?.createdAt ?? a.updatedAt ?? DateTime(2000);
+            a.lastMessage?.createdAt ?? a.updatedAt ?? DateTime.now();
         DateTime dateB =
-            b.lastMessage?.createdAt ?? b.updatedAt ?? DateTime(2000);
+            b.lastMessage?.createdAt ?? b.updatedAt ?? DateTime.now();
         return dateB.compareTo(dateA);
       });
     }
@@ -170,14 +156,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Watch for real-time updates from service
-    final allServiceChats = context.watch<ChatService>().chats;
-    final archivedCount = allServiceChats.where((c) => c.isArchived).length;
+    // Check updates from ChatService
+    final chatService = context.watch<ChatService>();
+    final allServiceChats = chatService.chats;
 
-    final activeChats = _searchController.text.isEmpty
-        ? allServiceChats.where((c) => !c.isArchived).toList()
-        : _filteredChats;
+    // Filter based on search
+    final searchQuery = _searchController.text.toLowerCase();
+    final filteredChats = searchQuery.isEmpty
+        ? allServiceChats
+        : allServiceChats
+            .where((chat) => chat.name.toLowerCase().contains(searchQuery))
+            .toList();
 
+    // Separate archived and active chats
+    final archivedCount = filteredChats.where((c) => c.isArchived).length;
+    final activeChats = filteredChats.where((c) => !c.isArchived).toList();
     final displayChats = _getSortedChats(activeChats);
 
     return Scaffold(
@@ -198,7 +191,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 15),
               CustomSearchBar(
                 controller: _searchController,
-                onChanged: _onSearchChanged,
+                onChanged: (value) => setState(() {}),
                 hintText: 'Search chats...',
               ),
               const SizedBox(height: 30),
@@ -230,8 +223,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                       delegate: SliverChildBuilderDelegate(
                                         (context, index) {
                                           final chat = displayChats[index];
-                                          final chatService =
-                                              context.read<ChatService>();
                                           return Padding(
                                             padding: const EdgeInsets.only(
                                                 bottom: 12.0),

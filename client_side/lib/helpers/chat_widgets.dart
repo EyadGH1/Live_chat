@@ -62,7 +62,8 @@ class MessageBubble extends StatelessWidget {
                     errorBuilder: (context, error, stackTrace) => Container(
                       padding: const EdgeInsets.all(20),
                       color: Colors.grey[800],
-                      child: const Icon(Icons.broken_image, color: Colors.white54),
+                      child:
+                          const Icon(Icons.broken_image, color: Colors.white54),
                     ),
                   ),
                 ),

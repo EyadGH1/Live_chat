@@ -384,7 +384,23 @@ class ChatService extends ChangeNotifier {
 
       if (response.statusCode == 201) {
         final data = jsonDecode(response.body);
-        return data['_id'];
+        final String chatId = data['_id']; 
+        
+        final newChat = ChatModel.fromJson({
+          '_id': chatId,
+          'name': name,
+          'isGroup': true,
+          'members': [
+            user.toJson(), 
+          ],
+          'isFavorite': false,
+          'isArchived': false,
+        }, currentUserId: user.id);
+        
+        chats.insert(0, newChat);
+        notifyListeners(); 
+
+        return chatId;
       }
       return null;
     } catch (e) {
