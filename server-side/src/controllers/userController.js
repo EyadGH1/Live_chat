@@ -90,7 +90,7 @@ export const verifyEmail = async (req, res) => {
         <p>You can now login to your account.</p>
       </body></html>
     `);
-  } catch (err) {
+  } catch (err) { 
     res.status(500).send('Server error');
   }
 };
