@@ -74,7 +74,12 @@ class MessageBubble extends StatelessWidget {
                 constraints: BoxConstraints(
                     maxWidth: MediaQuery.of(context).size.width * 0.75),
                 decoration: BoxDecoration(
-                  color: isMe ? AppPrimaryColor : Colors.grey[800],
+                  color: isMe 
+                  ? AppPrimaryColor 
+                  : (Theme.of(context).brightness == Brightness.dark 
+                        ? Colors.grey[800]  
+                        : Colors.grey[200]
+                    ), 
                   borderRadius: BorderRadius.only(
                     topLeft: const Radius.circular(16),
                     topRight: const Radius.circular(16),
@@ -84,8 +89,13 @@ class MessageBubble extends StatelessWidget {
                 ),
                 child: Text(
                   message,
-                  style: const TextStyle(
-                      color: Colors.white, fontSize: 15, height: 1.3),
+                  style:  TextStyle(
+                      color: isMe 
+                          ? Colors.white 
+                          : Theme.of(context).textTheme.bodyLarge?.color, 
+                      fontSize: 15, 
+                      height: 1.3
+                    ),
                 ),
               ),
             Padding(

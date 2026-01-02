@@ -121,13 +121,13 @@ class _ChatScreenState extends State<ChatScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        title: const Text(
+        title: Text(
           "Leave Group?",
-          style: TextStyle(color: Colors.white),
+          style: TextStyle(color: Theme.of(context).textTheme.titleLarge?.color),
         ),
-        content: const Text(
+        content: Text(
           "Are you sure you want to leave this group? You can only rejoin if someone adds you back.",
-          style: TextStyle(color: Colors.white70),
+          style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7)),
         ),
         actions: [
           TextButton(
@@ -200,14 +200,14 @@ class _ChatScreenState extends State<ChatScreen> {
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        iconTheme: const IconThemeData(color: Colors.white),
+        iconTheme: IconThemeData(color: Theme.of(context).appBarTheme.foregroundColor),
         title: _ChatAppBarTitle(isConnected: isConnected, chat: chat),
         actions: [
           if (chat.isGroup)
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert),
-              iconColor: Colors.white,
-              color: Colors.grey[850],
+              iconColor: Theme.of(context).appBarTheme.foregroundColor,
+              color: Theme.of(context).cardColor,
               onSelected: (value) {
                 if (value == 'add_members') {
                   Navigator.push(
@@ -221,14 +221,14 @@ class _ChatScreenState extends State<ChatScreen> {
                 }
               },
               itemBuilder: (context) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'add_members',
                   child: Row(
                     children: [
-                      Icon(Icons.person_add_alt_1, color: Colors.white70),
+                      Icon(Icons.person_add_alt_1, color: Theme.of(context).iconTheme.color?.withOpacity(0.7)),
                       SizedBox(width: 12),
                       Text('Add Members',
-                          style: TextStyle(color: Colors.white)),
+                          style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color)),
                     ],
                   ),
                 ),
@@ -299,7 +299,8 @@ class _ChatAppBarTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chatService = context.watch<ChatService>();
-    final partner = chat.getChatPartner(chatService.userId ?? '');
+    final myId = chatService.userId ?? '';
+    final partner = chat.getChatPartner(myId);
 
     final bool isPartnerOnline =
         partner != null && (chatService.userPresence[partner.id] ?? false);
@@ -317,14 +318,19 @@ class _ChatAppBarTitle extends StatelessWidget {
         CircleAvatar(
           radius: 18,
           backgroundColor: AppPrimaryColor,
-          child: Text(
-            chat.name.isNotEmpty ? chat.name[0].toUpperCase() : '?',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          backgroundImage: (partner?.profilePicture != null && partner!.profilePicture!.isNotEmpty)
+              ? NetworkImage(partner.profilePicture!)
+              : null,
+          child: (partner?.profilePicture == null || partner!.profilePicture!.isEmpty)
+              ? Text(
+                  chat.name.isNotEmpty ? chat.name[0].toUpperCase() : '?',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                )
+              : null,
         ),
         const SizedBox(width: 12),
         Column(
@@ -332,8 +338,8 @@ class _ChatAppBarTitle extends StatelessWidget {
           children: [
             Text(
               chat.name,
-              style: const TextStyle(
-                  color: Colors.white,
+              style: TextStyle(
+                  color: Theme.of(context).appBarTheme.foregroundColor,
                   fontSize: 16,
                   fontWeight: FontWeight.bold),
             ),
@@ -382,7 +388,7 @@ class _ChatInputBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
-      color: Colors.grey[900],
+      color: Theme.of(context).appBarTheme.backgroundColor,
       child: Row(
         children: [
           IconButton(

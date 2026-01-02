@@ -149,7 +149,7 @@ export const getContacts = async (req, res) => {
       userId,
       status: 'accepted',
     })
-      .populate('contactId', 'username email')
+      .populate('contactId', 'username email displayName profilePicture')
       .sort({ isFavorite: -1, updatedAt: -1 });
 
     return res.json(contacts);

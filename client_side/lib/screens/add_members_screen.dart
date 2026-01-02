@@ -98,13 +98,14 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
+        iconTheme: IconThemeData(color: Theme.of(context).appBarTheme.foregroundColor),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text("Add Members",
-                style: TextStyle(color: Colors.white, fontSize: 18)),
+            Text("Add Members",
+                style: TextStyle(color: Theme.of(context).appBarTheme.foregroundColor, fontSize: 18)),
             Text(widget.chat.name,
-                style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                style: TextStyle(color: Theme.of(context).appBarTheme.foregroundColor?.withOpacity(0.6), fontSize: 12)),
           ],
         ),
       ),
@@ -139,7 +140,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
             ? "All your contacts are already in this group"
             : "No contacts found",
         textAlign: TextAlign.center,
-        style: const TextStyle(color: Colors.white54),
+        style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.5),)
       ),
     );
   }
@@ -167,7 +168,7 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.05),
+                color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(16),
                 border: isSelected
                     ? Border.all(color: AppPrimaryColor, width: 2)
@@ -182,8 +183,8 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
                   ),
                   const SizedBox(width: 16),
                   Text(contact.contact.username,
-                      style: const TextStyle(
-                          color: Colors.white,
+                      style: TextStyle(
+                          color: Theme.of(context).textTheme.bodyMedium?.color,
                           fontSize: 16,
                           fontWeight: FontWeight.bold)),
                   const Spacer(),

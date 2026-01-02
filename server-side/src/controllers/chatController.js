@@ -135,7 +135,7 @@ export const getChatsByUserId = async (req, res) => {
       .populate({
         path: "chatId",
         populate: [
-          { path: "members", select: "username" },
+          { path: "members", select: "username displayName profilePicture" },
           {
             path: "lastMessage",
             populate: { path: "sender", select: "username" },

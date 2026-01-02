@@ -46,7 +46,9 @@ class ChatModel {
             (m) => m.id != currentUserId,
             orElse: () => membersList.first,
           );
-          displayName = otherMember.username;
+          displayName = (otherMember.displayName != null && otherMember.displayName!.isNotEmpty)
+              ? otherMember.displayName!
+              : otherMember.username;
         } catch (e) {
           displayName = 'Chat';
         }
@@ -175,7 +177,7 @@ class LastMessage {
       text: (json['text'] ?? '').toString(),
       // Handle if sender is a Map (populated) or a String (ID)
       sender: json['sender'] is Map
-          ? (json['sender']['username']?.toString() ?? 'Unknown')
+          ? (json['sender']['displayName']?.toString() ?? json['sender']['username']?.toString() ?? 'Unknown') // ✨ Priorizar displayName
           : (json['sender']?.toString() ?? 'Unknown'),
       status: (json['status'] ?? 'sent').toString(),
       createdAt: json['createdAt'] != null

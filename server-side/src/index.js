@@ -50,6 +50,8 @@ app.use(express.json());
 // Pass the io instance to the socket initializer
 initializeSocket(io);
 
+app.set('io', io); 
+
 // ROUTES
 app.use('/chats', chatRoutes);
 app.use('/users', userRoutes);

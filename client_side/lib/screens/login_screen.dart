@@ -128,23 +128,22 @@ class LoginScreenState extends State<LoginScreen> {
 
             const SizedBox(height: 40),
 
-            // Using GoRouter
-            ActionButton(
-              text: 'Sign up',
-              icon: Icons.person_add,
-              color: const Color.fromARGB(255, 78, 24, 129),
-              isSecondary: true,
-              onPressed: () => context.push('/signup'),
-            ),
-
-            const SizedBox(height: 20),
-
             ActionButton(
               text: 'Login',
               icon: Icons.vpn_key_outlined,
               color: AppPrimaryColor,
               onPressed: _handleLogin,
               isLoading: _isLoading,
+            ),
+
+            const SizedBox(height: 20),
+
+            ActionButton(
+              text: 'Sign up',
+              icon: Icons.person_add,
+              color: const Color.fromARGB(255, 78, 24, 129),
+              isSecondary: true,
+              onPressed: () => context.push('/signup'),
             ),
           ],
         ),

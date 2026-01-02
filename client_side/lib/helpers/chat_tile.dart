@@ -106,16 +106,23 @@ class ChatTile extends StatelessWidget {
   }
 
   Widget _buildAvatar(BuildContext context, bool isOnline) {
+    final partner = chat.getChatPartner(context.read<ChatService>().userId ?? '');
+    
     return Stack(
       children: [
         CircleAvatar(
           radius: 28,
           backgroundColor: AppPrimaryColor,
-          child: Text(chat.name[0].toUpperCase(),
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold)),
+          backgroundImage: (partner?.profilePicture != null && partner!.profilePicture!.isNotEmpty)
+              ? NetworkImage(partner.profilePicture!)
+              : null,
+          child: (partner?.profilePicture == null || partner!.profilePicture!.isEmpty)
+              ? Text(chat.name[0].toUpperCase(),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold))
+              : null,
         ),
         if (!chat.isGroup)
           Positioned(

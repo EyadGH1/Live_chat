@@ -74,7 +74,7 @@ class ContactTile extends StatelessWidget {
           title: Row(
             children: [
               Text(
-                contact.contact.username,
+                contact.contact.displayName ?? contact.contact.username,
                 style: TextStyle(
                   color: Theme.of(context).textTheme.titleMedium?.color,
                   fontWeight: FontWeight.w600,
@@ -87,7 +87,9 @@ class ContactTile extends StatelessWidget {
             ],
           ),
           subtitle: Text(
-            contact.contact.email,
+            contact.contact.displayName != null 
+                ? "@${contact.contact.username} • ${contact.contact.email}"
+                : contact.contact.email,
             style: TextStyle(
               color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.5),
               fontSize: 12,

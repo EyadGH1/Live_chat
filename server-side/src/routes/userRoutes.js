@@ -6,7 +6,8 @@ import {
   verifyEmail,               
   resendVerificationEmail,    
   forgotPassword,            
-  resetPassword              
+  resetPassword,
+  updateProfile  
 } from '../controllers/userController.js';
 
 const router = express.Router();
@@ -22,6 +23,8 @@ router.post('/reset-password/:token', resetPassword);
 
 // --- Authentication & Discovery ---
 router.post('/login', loginUser);
-router.get('/search', searchUserByExactUsername); // Restored search functionality
+router.get('/search', searchUserByExactUsername); 
+
+router.put('/update-profile', updateProfile);
 
 export default router;
