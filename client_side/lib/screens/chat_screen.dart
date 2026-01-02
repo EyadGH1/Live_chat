@@ -92,7 +92,7 @@ class _ChatScreenState extends State<ChatScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppDarkBackground,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         title: const Text("Delete message?",
             style: TextStyle(color: Colors.white)),
         content: const Text("This message will be deleted for everyone.",
@@ -120,7 +120,7 @@ class _ChatScreenState extends State<ChatScreen> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppDarkBackground,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         title: const Text(
           "Leave Group?",
           style: TextStyle(color: Colors.white),
@@ -196,10 +196,10 @@ class _ChatScreenState extends State<ChatScreen> {
     );
 
     return Scaffold(
-      backgroundColor: AppDarkBackground,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.grey[900],
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         iconTheme: const IconThemeData(color: Colors.white),
         title: _ChatAppBarTitle(isConnected: isConnected, chat: chat),
         actions: [
