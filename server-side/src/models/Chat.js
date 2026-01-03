@@ -15,7 +15,6 @@ const ChatSchema = new mongoose.Schema(
 
     // Only used if isGroup is true
     name: { type: String, trim: true },
-    joinCode: { type: String, unique: true, sparse: true },
     groupAdmin: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 
     // Reference for the Home Screen preview

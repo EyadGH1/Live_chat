@@ -13,14 +13,11 @@ export const createChat = async (req, res) => {
     if (!members || members.length < 2)
       return res.status(400).json({ error: "At least 2 members required." });
 
-    let joinCode = isGroup ? crypto.randomBytes(3).toString("hex") : null;
-
     //Chat document
     const chat = await Chat.create({
       members,
       isGroup: isGroup || false,
-      name: isGroup ? name : null,
-      joinCode,
+      name: isGroup ? name : null
     });
 
     //  Create ChatMember entries for every member
@@ -166,7 +163,6 @@ export const getChatsByUserId = async (req, res) => {
             ? chat.name
             : chat.members.find((m) => m._id.toString() !== userId)?.username,
 
-          joinCode: chat.joinCode,
           members: chat.members,
 
           lastMessage: chat.lastMessage
@@ -252,27 +248,6 @@ export const deleteChat = async (req, res) => {
     session.endSession();
     console.error(err);
     res.status(500).json({ error: "Failed to delete chat" });
-  }
-};
-
-export const joinGroup = async (req, res) => {
-  try {
-    const { userId, joinCode } = req.body;
-
-    const group = await Chat.findOne({ joinCode });
-    if (!group) return res.status(404).json({ error: "Group not found" });
-
-    if (group.members.includes(userId))
-      return res.status(400).json({ error: "Already in group" });
-
-    group.members.push(userId);
-    await group.save();
-
-    await User.findByIdAndUpdate(userId, { $addToSet: { chats: group._id } });
-
-    res.status(200).json({ message: `Joined ${group.name}` });
-  } catch (err) {
-    res.status(500).json({ error: "Failed to join group" });
   }
 };
 

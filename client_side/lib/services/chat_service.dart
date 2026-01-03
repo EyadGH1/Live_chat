@@ -369,24 +369,6 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  Future<void> forgotPassword(String email) async {
-    final response = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/users/forgot-password'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'email': email}),
-    );
-    if (response.statusCode != 200) throw Exception('Failed to send reset email');
-  }
-
-  Future<void> resetPassword(String token, String password) async {
-    final response = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/users/reset-password/$token'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'password': password}),
-    );
-    if (response.statusCode != 200) throw Exception('Failed to reset password');
-  }
-
   Future<String?> createGroup(String name, List<String> memberIds) async {
     try {
       final user = await _authService.getUser();
