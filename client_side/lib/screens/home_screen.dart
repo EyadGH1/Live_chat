@@ -105,28 +105,33 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _confirmDelete(BuildContext context, ChatModel chat) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppDarkBackground,
-        title: const Text("Delete Chat", style: TextStyle(color: Colors.white)),
-        content: Text("Delete conversation with ${chat.name}?",
-            style: const TextStyle(color: Colors.white70)),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Cancel")),
-          TextButton(
-              onPressed: () {
-                context.read<ChatService>().deleteChat(chat.id);
-                Navigator.pop(context);
-              },
-              child:
-                  const Text("Delete", style: TextStyle(color: AppErrorColor))),
-        ],
-      ),
-    );
-  }
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          title: Text(
+            "Delete Chat", 
+            style: TextStyle(color: Theme.of(context).textTheme.titleLarge?.color)
+          ),
+          content: Text(
+            "Delete conversation with ${chat.name}?",
+            style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7))
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text("Cancel")),
+            TextButton(
+                onPressed: () {
+                  context.read<ChatService>().deleteChat(chat.id);
+                  Navigator.pop(context);
+                },
+                child:
+                    const Text("Delete", style: TextStyle(color: AppErrorColor))),
+          ],
+        ),
+      );
+    }
 
   List<ChatModel> _getSortedChats(List<ChatModel> chats) {
     final favorites = chats.where((c) => c.isFavorite).toList();

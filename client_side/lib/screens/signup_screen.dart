@@ -103,27 +103,31 @@ class _SignupPageState extends State<SignupPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final textColor = Theme.of(context).textTheme.titleLarge?.color;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF121212),
-      resizeToAvoidBottomInset: true, // ✅ important
+      backgroundColor: scaffoldBg, 
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
+        iconTheme: IconThemeData(color: Theme.of(context).appBarTheme.foregroundColor),
       ),
       body: SafeArea(
-        child: SingleChildScrollView( // ✅ FIX HERE
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const LiveChatLogo(),
               const SizedBox(height: 60),
-              const Text(
+              Text(
                 'Create Account',
                 style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: textColor, 
                 ),
               ),
               const SizedBox(height: 40),
