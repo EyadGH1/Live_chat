@@ -19,6 +19,7 @@ class ChatService extends ChangeNotifier {
   String? userId;
   String? userName;
   String? activeChatId;
+  String? userProfilePic; 
 
   Map<String, Map<String, String>> typingUsers = {};
   Map<String, bool> userPresence = {};
@@ -39,6 +40,7 @@ class ChatService extends ChangeNotifier {
       userName = (user.displayName != null && user.displayName!.isNotEmpty) 
           ? user.displayName 
           : user.username;
+      userProfilePic = user.profilePicture;
     }
 
     socket = IO.io(
@@ -102,12 +104,13 @@ class ChatService extends ChangeNotifier {
       final String typingId = data['senderId'] ?? "";
       final String typingName = data['sender'] ?? "User";
       final String draft = data['draft'] ?? "";
+      final String profilePicture = data['profilePicture'];
 
       if (typingId.isNotEmpty && typingId != userId) {
         if (draft.isEmpty) {
           typingUsers.remove(typingId);
         } else {
-          typingUsers[typingId] = {'name': typingName, 'draft': draft};
+          typingUsers[typingId] = {'name': typingName, 'draft': draft, 'profilePicture': profilePicture};
         }
       }
 
@@ -358,6 +361,7 @@ class ChatService extends ChangeNotifier {
         'room': chatId,
         'sender': userName,
         'senderId': userId,
+        'profilePicture': userProfilePic,
         'draft': text,
       });
     });
@@ -423,24 +427,51 @@ class ChatService extends ChangeNotifier {
   }
 
   Future<bool> leaveGroup(String chatId) async {
+      try {
+        final response = await http.post(
+          Uri.parse('${ApiConfig.baseUrl}/chats/$chatId/leave'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'userId': userId}),
+        );
+
+        if (response.statusCode == 200) {
+          chats.removeWhere((c) => c.id == chatId);
+          socket?.emit('leave_room', chatId);
+          if (activeChatId == chatId) leaveChat();
+          notifyListeners();
+          return true;
+        }
+        return false;
+      } catch (e) {
+        print("Error leaving group: $e");
+        return false;
+      }
+    }
+
+    Future<ChatModel?> updateGroupInfo(String chatId, {String? name, String? profilePicture}) async {
     try {
-      final response = await http.post(
-        Uri.parse('${ApiConfig.baseUrl}/chats/$chatId/leave'),
+      final response = await http.patch(
+        Uri.parse('${ApiConfig.baseUrl}/chats/$chatId'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'userId': userId}),
+        body: jsonEncode({
+          'name': name,
+          'profilePicture': profilePicture,
+        }),
       );
 
       if (response.statusCode == 200) {
-        chats.removeWhere((c) => c.id == chatId);
-        socket?.emit('leave_room', chatId);
-        if (activeChatId == chatId) leaveChat();
-        notifyListeners();
-        return true;
+        final data = jsonDecode(response.body);
+        final index = chats.indexWhere((c) => c.id == chatId);
+        if (index != -1) {
+          chats[index] = ChatModel.fromJson(data, currentUserId: userId);
+          notifyListeners();
+          return chats[index];
+        }
       }
-      return false;
+      return null;
     } catch (e) {
-      print("Error leaving group: $e");
-      return false;
+      print("Error updating group info: $e");
+      return null;
     }
   }
 }

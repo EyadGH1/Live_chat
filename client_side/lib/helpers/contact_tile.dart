@@ -64,12 +64,21 @@ class ContactTile extends StatelessWidget {
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           leading: CircleAvatar(
+            radius: 24, 
             backgroundColor: AppPrimaryColor,
-            child: Text(
-              contact.contact.username[0].toUpperCase(),
-              style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.bold),
-            ),
+            backgroundImage: (contact.contact.profilePicture != null && 
+                              contact.contact.profilePicture!.isNotEmpty)
+                ? NetworkImage(contact.contact.profilePicture!)
+                : null,
+            child: (contact.contact.profilePicture == null || 
+                    contact.contact.profilePicture!.isEmpty)
+                ? Text(
+                    contact.contact.username[0].toUpperCase(),
+                    style: const TextStyle(
+                        color: Colors.white, 
+                        fontWeight: FontWeight.bold),
+                  )
+                : null,
           ),
           title: Row(
             children: [

@@ -106,42 +106,50 @@ class ChatTile extends StatelessWidget {
   }
 
   Widget _buildAvatar(BuildContext context, bool isOnline) {
-    final partner = chat.getChatPartner(context.read<ChatService>().userId ?? '');
-    
-    return Stack(
-      children: [
-        CircleAvatar(
-          radius: 28,
-          backgroundColor: AppPrimaryColor,
-          backgroundImage: (partner?.profilePicture != null && partner!.profilePicture!.isNotEmpty)
-              ? NetworkImage(partner.profilePicture!)
-              : null,
-          child: (partner?.profilePicture == null || partner!.profilePicture!.isEmpty)
-              ? Text(chat.name[0].toUpperCase(),
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold))
-              : null,
-        ),
-        if (!chat.isGroup)
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: Container(
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                color: isOnline ? AppSuccessColor : Colors.grey,
-                shape: BoxShape.circle,
-                border: Border.all(
-                    color: Theme.of(context).scaffoldBackgroundColor, width: 2),
-              ),
+  final myId = context.read<ChatService>().userId ?? '';
+  final partner = chat.getChatPartner(myId);
+
+  String? imageUrl;
+  if (chat.isGroup) {
+    imageUrl = chat.profilePicture; 
+  } else {
+    imageUrl = partner?.profilePicture; 
+  }
+
+  return Stack(
+    children: [
+      CircleAvatar(
+        radius: 28,
+        backgroundColor: AppPrimaryColor,
+        backgroundImage: (imageUrl != null && imageUrl.isNotEmpty)
+            ? NetworkImage(imageUrl)
+            : null,
+        child: (imageUrl == null || imageUrl.isEmpty)
+            ? Text(chat.name[0].toUpperCase(),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold))
+            : null,
+      ),
+      if (!chat.isGroup)
+        Positioned(
+          right: 0,
+          bottom: 0,
+          child: Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(
+              color: isOnline ? AppSuccessColor : Colors.grey,
+              shape: BoxShape.circle,
+              border: Border.all(
+                  color: Theme.of(context).scaffoldBackgroundColor, width: 2),
             ),
           ),
-      ],
-    );
-  }
+        ),
+    ],
+  );
+}
 
   Widget _buildTitle(BuildContext context, LastMessage? lastMsg) {
     return Row(

@@ -11,47 +11,47 @@ class ArchivedChatsScreen extends StatelessWidget {
   const ArchivedChatsScreen({super.key});
 
   void _showArchivedOptions(BuildContext context, ChatModel chat) {
-    final chatService = context.read<ChatService>();
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppDarkBackground,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.unarchive_outlined, color: Colors.blue),
-              title: const Text('Unarchive Chat',
-                  style: TextStyle(color: Colors.white)),
-              onTap: () {
-                chatService.updateChatStatus(chat.id, {'isArchived': false});
-                Navigator.pop(context);
-              },
+  final chatService = context.read<ChatService>();
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor, 
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (context) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.unarchive_outlined, color: Colors.blue),
+            title: Text('Unarchive Chat',
+                style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color)),
+            onTap: () {
+              chatService.updateChatStatus(chat.id, {'isArchived': false});
+              Navigator.pop(context);
+            },
+          ),
+          ListTile(
+            leading: Icon(
+              chat.isFavorite ? Icons.push_pin : Icons.push_pin_outlined,
+              color: Colors.tealAccent,
             ),
-            ListTile(
-              leading: Icon(
-                chat.isFavorite ? Icons.push_pin : Icons.push_pin_outlined,
-                color: Colors.tealAccent,
-              ),
-              title: Text(
-                chat.isFavorite ? 'Unpin Chat' : 'Pin Chat',
-                style: const TextStyle(color: Colors.white),
-              ),
-              onTap: () {
-                chatService.updateChatStatus(
-                    chat.id, {'isFavorite': !chat.isFavorite});
-                Navigator.pop(context);
-              },
+            title: Text(
+              chat.isFavorite ? 'Unpin Chat' : 'Pin Chat',
+              style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
             ),
-            const SizedBox(height: 10),
-          ],
-        ),
+            onTap: () {
+              chatService.updateChatStatus(
+                  chat.id, {'isFavorite': !chat.isFavorite});
+              Navigator.pop(context);
+            },
+          ),
+          const SizedBox(height: 10),
+        ],
       ),
-    );
-  }
+    ),
+  );
+}
 
   @override
   Widget build(BuildContext context) {
@@ -64,8 +64,9 @@ class ArchivedChatsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         elevation: 0,
-        title: const Text('Archived', style: TextStyle(color: Colors.white)),
-        iconTheme: const IconThemeData(color: Colors.white),
+        title: Text('Archived', 
+            style: TextStyle(color: Theme.of(context).appBarTheme.foregroundColor)),
+        iconTheme: IconThemeData(color: Theme.of(context).appBarTheme.foregroundColor),
       ),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20.0),
