@@ -43,6 +43,7 @@ export const getMessagesPaginated = async (req, res) => {
         }
 
         const messages = await Message.find(query)
+            .populate('sender', 'username displayName')
             .sort({ createdAt: -1 })
             .limit(limit);
 

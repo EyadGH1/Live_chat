@@ -4,6 +4,7 @@ import 'package:namer_app/theme/app_colors.dart';
 class MessageBubble extends StatelessWidget {
   final bool isMe;
   final String message;
+  final String? senderName; 
   final String? imageUrl;
   final String time;
   final String status;
@@ -13,6 +14,7 @@ class MessageBubble extends StatelessWidget {
     super.key,
     required this.isMe,
     required this.message,
+    this.senderName, 
     this.imageUrl,
     required this.time,
     required this.status,
@@ -42,6 +44,18 @@ class MessageBubble extends StatelessWidget {
           crossAxisAlignment:
               isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
+            if (!isMe && senderName != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 18, bottom: 2),
+                child: Text(
+                  senderName!,
+                  style: const TextStyle(
+                    color: AppPrimaryColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
             if (imageUrl != null && imageUrl!.isNotEmpty)
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),

@@ -273,11 +273,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 return MessageBubble(
                   isMe: isMe,
                   message: msg.text,
+                  senderName: chat.isGroup ? (msg.senderName ?? _getMemberName(chat, msg.senderId)) : null,
                   imageUrl: msg.imageUrl,
                   time: msg.timestamp,
                   status: msg.status,
-                  onLongPress:
-                      isMe ? () => _showDeleteDialog(context, msg.id) : null,
+                  onLongPress: isMe ? () => _showDeleteDialog(context, msg.id) : null,
                 );
               },
             ),
@@ -297,6 +297,15 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
     );
   }
+  String _getMemberName(ChatModel chat, String senderId) {
+  try {
+    final member = chat.members.firstWhere((m) => m.id == senderId);
+    return member.displayName ?? member.username;
+  } catch (e) {
+    return "User"; 
+  }
+}
+
 }
 
 Widget _buildDisabledBanner(BuildContext context) {
