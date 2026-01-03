@@ -3,25 +3,11 @@ import mongoose from 'mongoose';
 const ChatSchema = new mongoose.Schema(
   {
     isGroup: { type: Boolean, default: false },
-
-    // The "Source of Truth" for membership
-    members: [
-      {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'User',
-        required: true,
-      },
-    ],
-
-    // Only used if isGroup is true
+    members: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }],
     name: { type: String, trim: true },
+    profilePicture: { type: String, default: "" }, 
     groupAdmin: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-
-    // Reference for the Home Screen preview
-    lastMessage: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Message',
-    }
+    lastMessage: { type: mongoose.Schema.Types.ObjectId, ref: 'Message' }
   },
   { timestamps: true }
 );

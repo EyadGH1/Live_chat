@@ -77,8 +77,12 @@ class _HomeScreenState extends State<HomeScreen> {
               leading: Icon(
                   chat.isArchived ? Icons.unarchive : Icons.archive_outlined,
                   color: Colors.blue),
-              title: Text(chat.isArchived ? 'Unarchive Chat' : 'Archive Chat',
-                  style: const TextStyle(color: Colors.white)),
+              title: Text(
+                chat.isArchived ? 'Unarchive Chat' : 'Archive Chat',
+                style: TextStyle(
+                  color: Theme.of(context).textTheme.bodyLarge?.color, 
+                ),
+              ),
               onTap: () {
                 chatService.updateChatStatus(
                     chat.id, {'isArchived': !chat.isArchived});

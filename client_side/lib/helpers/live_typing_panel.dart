@@ -88,6 +88,7 @@ class _LiveTypingPanelState extends State<LiveTypingPanel> {
               itemBuilder: (context, index) {
                 String uid = widget.typingUsers.keys.elementAt(index);
                 String name = widget.typingUsers[uid]!['name']!;
+                String? profilePic = widget.typingUsers[uid]!['profilePicture'];
                 bool isSelected = selectedUserId == uid;
 
                 return GestureDetector(
@@ -121,16 +122,21 @@ class _LiveTypingPanelState extends State<LiveTypingPanel> {
                           child: CircleAvatar(
                             radius: 18,
                             backgroundColor: _getUserColor(uid),
-                            child: Text(
-                              name[0].toUpperCase(),
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold),
+                            backgroundImage: (profilePic != null && profilePic.isNotEmpty)
+                                ? NetworkImage(profilePic)
+                                : null,
+                            child: (profilePic == null || profilePic.isEmpty)
+                                ? Text(
+                                    name[0].toUpperCase(),
+                                    style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold),
+                                  )
+                                : null,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                   ),
                 );
               },
@@ -142,7 +148,7 @@ class _LiveTypingPanelState extends State<LiveTypingPanel> {
             width: double.infinity,
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             padding: const EdgeInsets.all(12),
-            constraints: const BoxConstraints(maxHeight: 85), // Max ~3-4 lines
+            constraints: const BoxConstraints(maxHeight: 85), 
             decoration: BoxDecoration(
               color: Colors.purple.withOpacity(0.2),
               borderRadius: BorderRadius.circular(15),

@@ -140,13 +140,13 @@ export const initializeSocket = (io) => {
         const activeTypers = new Set();
 
         socket.on('typing_update', async (data) => {
-            const { room, sender, senderId, draft } = data;
+            const { room, sender, senderId, draft, profilePicture } = data; 
             const typingKey = `${room}_${senderId}`;
 
             if (!roomDrafts[room]) roomDrafts[room] = {};
             
             if (draft.length > 0) {
-                roomDrafts[room][senderId] = { sender, senderId, draft };
+                roomDrafts[room][senderId] = { sender, senderId, draft, profilePicture };
             } else {
                 delete roomDrafts[room][senderId];
             }
@@ -155,6 +155,7 @@ export const initializeSocket = (io) => {
                 sender,
                 senderId,
                 draft,
+                profilePicture 
             });
 
             if (draft.length > 0 && !activeTypers.has(typingKey)) {

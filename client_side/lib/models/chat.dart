@@ -4,6 +4,7 @@ class ChatModel {
   final String id;
   final String name;
   final bool isGroup;
+  final String? profilePicture;
   bool isMessagingDisabled;
   final List<User> members;
   LastMessage? lastMessage;
@@ -17,6 +18,7 @@ class ChatModel {
     required this.id,
     required this.name,
     required this.isGroup,
+    this.profilePicture,
     this.isMessagingDisabled = false,
     required this.members,
     this.lastMessage,
@@ -72,6 +74,7 @@ class ChatModel {
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
       name: displayName.isEmpty ? 'Unknown Chat' : displayName,
       isGroup: json['isGroup'] ?? false,
+      profilePicture: json['profilePicture']?.toString(),
       members: membersList,
       lastMessage: json['lastMessage'] != null
           ? LastMessage.fromJson(json['lastMessage'])
@@ -91,6 +94,7 @@ class ChatModel {
       '_id': id,
       'name': name,
       'isGroup': isGroup,
+      'profilePicture': profilePicture,
       'members': members.map((m) => m.toJson()).toList(),
       'lastMessage': lastMessage?.toJson(),
       'updatedAt': updatedAt?.toIso8601String(),
@@ -114,6 +118,7 @@ class ChatModel {
     String? id,
     String? name,
     bool? isGroup,
+    String? profilePicture,
     List<User>? members,
     LastMessage? lastMessage,
     DateTime? updatedAt,
@@ -126,6 +131,7 @@ class ChatModel {
       id: id ?? this.id,
       name: name ?? this.name,
       isGroup: isGroup ?? this.isGroup,
+      profilePicture: profilePicture ?? this.profilePicture,
       members: members ?? this.members,
       lastMessage: lastMessage ?? this.lastMessage,
       updatedAt: updatedAt ?? this.updatedAt,

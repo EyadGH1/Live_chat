@@ -8,6 +8,7 @@ import '../helpers/chat_widgets.dart';
 import '../helpers/live_typing_panel.dart';
 import '../models/chat.dart';
 import 'add_members_screen.dart';
+import 'group_info_screen.dart'; 
 
 class ChatScreen extends StatefulWidget {
   final String chatId;
@@ -279,7 +280,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           LiveTypingPanel(typingUsers: chatService.typingUsers),
           if(chat.isMessagingDisabled)
-          _buildDisabledBanner()
+          _buildDisabledBanner(context)
           else
           _ChatInputBar(
             controller: _messageController,
@@ -294,25 +295,25 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 }
 
-Widget _buildDisabledBanner() {
+Widget _buildDisabledBanner(BuildContext context) {
   return Container(
     width: double.infinity,
     padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
     decoration: BoxDecoration(
-      color: Colors.grey[900],
-      border: const Border(top: BorderSide(color: Colors.white10)),
+      color: Theme.of(context).cardColor,
+      border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
     ),
-    child: const Column(
+    child: Column(
       children: [
-        Icon(Icons.lock_outline, color: Colors.white54, size: 20),
+        Icon(Icons.lock_outline, color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.5), size: 20),
         SizedBox(height: 8),
         Text(
           "Messaging is disabled for this chat",
-          style: TextStyle(color: Colors.white54, fontSize: 14),
+          style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color, fontSize: 14),
         ),
         Text(
           "You must be contacts to send messages.",
-          style: TextStyle(color: Colors.white38, fontSize: 12),
+          style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6), fontSize: 12),
         ),
       ],
     ),
@@ -341,60 +342,63 @@ class _ChatAppBarTitle extends StatelessWidget {
         ? AppErrorColor
         : (isPartnerOnline ? AppSuccessColor : Colors.grey);
 
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 18,
-          backgroundColor: AppPrimaryColor,
-          backgroundImage: (partner?.profilePicture != null && partner!.profilePicture!.isNotEmpty)
-              ? NetworkImage(partner.profilePicture!)
-              : null,
-          child: (partner?.profilePicture == null || partner!.profilePicture!.isEmpty)
-              ? Text(
-                  chat.name.isNotEmpty ? chat.name[0].toUpperCase() : '?',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                )
-              : null,
-        ),
-        const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              chat.name,
-              style: TextStyle(
-                  color: Theme.of(context).appBarTheme.foregroundColor,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold),
+    // ✨ Envolvemos todo en GestureDetector para que sea cliqueable
+    return GestureDetector(
+      onTap: () {
+        if (chat.isGroup) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => GroupInfoScreen(chat: chat),
             ),
-            Row(
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: statusColor,
+          );
+        }
+      },
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: AppPrimaryColor,
+            backgroundImage: (chat.isGroup && chat.profilePicture != null && chat.profilePicture!.isNotEmpty)
+                ? NetworkImage(chat.profilePicture!) // ✨ Foto de grupo
+                : (partner?.profilePicture != null && partner!.profilePicture!.isNotEmpty)
+                    ? NetworkImage(partner.profilePicture!) // ✨ Foto de partner
+                    : null,
+            child: ((chat.isGroup ? chat.profilePicture : partner?.profilePicture) == null || 
+                    (chat.isGroup ? chat.profilePicture : partner?.profilePicture)!.isEmpty)
+                ? Text(
+                    chat.name.isNotEmpty ? chat.name[0].toUpperCase() : '?',
+                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                  )
+                : null,
+          ),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                chat.name,
+                style: TextStyle(
+                    color: Theme.of(context).appBarTheme.foregroundColor, // ✨ Adaptable
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold),
+              ),
+              Row(
+                children: [
+                  Container(
+                    width: 6, height: 6,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: statusColor),
                   ),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  statusText,
-                  style: TextStyle(
-                    color: statusColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w500,
+                  const SizedBox(width: 4),
+                  Text(statusText,
+                    style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.w500),
                   ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ],
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

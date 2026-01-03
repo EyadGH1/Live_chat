@@ -124,64 +124,50 @@ export const startChatWithContact = async (req, res) => {
 export const getChatsByUserId = async (req, res) => {
   try {
     const userId = req.params.userId;
-
-    const chatMembers = await ChatMember.find({
-      userId,
-      deletedAt: null,
-    })
+    const chatMembers = await ChatMember.find({ userId, deletedAt: null })
       .populate({
         path: "chatId",
         populate: [
           { path: "members", select: "username displayName profilePicture" },
-          {
-            path: "lastMessage",
-            populate: { path: "sender", select: "username" },
-          },
+          { path: "lastMessage", populate: { path: "sender", select: "username" } },
         ],
       })
       .sort({ isFavorite: -1, updatedAt: -1 });
 
-    if (!chatMembers.length) {
-      return res.status(200).json([]);
-    }
+    if (!chatMembers.length) return res.status(200).json([]);
 
     const formattedChats = chatMembers
       .filter((cm) => cm.chatId != null)
       .map((cm) => {
         const chat = cm.chatId;
-
         return {
           _id: chat._id,
           isGroup: chat.isGroup,
-
-          // Per-user state (FROM ChatMember)
+          profilePicture: chat.profilePicture, 
           isFavorite: cm.isFavorite,
           isArchived: cm.isArchived,
-
-          // Chat-wide data
           name: chat.isGroup
-            ? chat.name
-            : chat.members.find((m) => m._id.toString() !== userId)?.username,
-
+              ? chat.name 
+              : (function() {
+                  const partner = chat.members.find((m) => m._id.toString() !== userId);
+                  return (partner?.displayName && partner.displayName.trim() !== "") 
+                    ? partner.displayName 
+                    : (partner?.username || "Unknown");
+                })(),
           members: chat.members,
-
-          lastMessage: chat.lastMessage
-            ? {
+          lastMessage: chat.lastMessage ? {
                 _id: chat.lastMessage._id,
                 text: chat.lastMessage.text,
                 sender: chat.lastMessage.sender?.username || "System",
                 createdAt: chat.lastMessage.createdAt,
-              }
-            : null,
-
+              } : null,
           updatedAt: chat.updatedAt,
         };
       });
 
     return res.status(200).json(formattedChats);
   } catch (err) {
-    console.error(err);
-    return res.status(500).json({ error: "Failed to fetch chats." });
+    res.status(500).json({ error: "Failed to fetch chats." });
   }
 };
 
@@ -366,5 +352,29 @@ export const leaveGroup = async (req, res) => {
     session.endSession();
     console.error("Leave group error:", err);
     res.status(500).json({ error: "Failed to leave group" });
+  }
+};
+
+export const updateGroupInfo = async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const { name, profilePicture } = req.body;
+
+    const updateFields = {};
+    if (name !== undefined && name !== null) updateFields.name = name;
+    if (profilePicture !== undefined) updateFields.profilePicture = profilePicture;
+
+    const updatedChat = await Chat.findByIdAndUpdate(
+      chatId,
+      { $set: updateFields },
+      { new: true }
+    ).populate('members', 'username displayName profilePicture');
+
+    const io = req.app.get('io');
+    if (io) io.emit('group_updated', updatedChat);
+
+    res.json(updatedChat);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 };

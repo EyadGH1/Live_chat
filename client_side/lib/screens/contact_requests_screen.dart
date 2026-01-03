@@ -113,14 +113,11 @@ class _RequestsScreenState extends State<RequestsScreen> {
     return Scaffold(
       appBar: AppBar(
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
+        iconTheme: IconThemeData(color: Theme.of(context).appBarTheme.foregroundColor),
+        title: Text(
           'Contact Requests',
           style: TextStyle(
-            color: Colors.white,
+            color: Theme.of(context).appBarTheme.foregroundColor,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -155,7 +152,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.08),
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: AppPrimaryColor.withOpacity(0.3),
@@ -187,8 +184,8 @@ class _RequestsScreenState extends State<RequestsScreen> {
                   children: [
                     Text(
                       request.contact.username,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: Theme.of(context).textTheme.titleMedium?.color,
                         fontWeight: FontWeight.w600,
                         fontSize: 16,
                       ),
@@ -197,7 +194,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
                     Text(
                       request.contact.email,
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.5),
+                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6),
                         fontSize: 13,
                       ),
                       overflow: TextOverflow.ellipsis,
