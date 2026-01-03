@@ -278,6 +278,9 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
           LiveTypingPanel(typingUsers: chatService.typingUsers),
+          if(chat.isMessagingDisabled)
+          _buildDisabledBanner()
+          else
           _ChatInputBar(
             controller: _messageController,
             onChanged: (text) =>
@@ -289,6 +292,31 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
     );
   }
+}
+
+Widget _buildDisabledBanner() {
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+    decoration: BoxDecoration(
+      color: Colors.grey[900],
+      border: const Border(top: BorderSide(color: Colors.white10)),
+    ),
+    child: const Column(
+      children: [
+        Icon(Icons.lock_outline, color: Colors.white54, size: 20),
+        SizedBox(height: 8),
+        Text(
+          "Messaging is disabled for this chat",
+          style: TextStyle(color: Colors.white54, fontSize: 14),
+        ),
+        Text(
+          "You must be contacts to send messages.",
+          style: TextStyle(color: Colors.white38, fontSize: 12),
+        ),
+      ],
+    ),
+  );
 }
 
 class _ChatAppBarTitle extends StatelessWidget {

@@ -51,6 +51,18 @@ class ChatService extends ChangeNotifier {
 
     socket!.onConnect((_) => print('Connected to Socket Server'));
 
+
+    socket!.on('chat_status', (data) {
+      final String chatId = data['chatId'];
+      final bool isDisabled = data['isMessagingDisabled'];
+
+      final chatIndex = chats.indexWhere((c) => c.id == chatId);
+      if (chatIndex != -1) {
+        chats[chatIndex].isMessagingDisabled = isDisabled;
+        notifyListeners();
+      }
+    });
+
     socket!.on('receive_message', (data) {
       final newMessage = MessageModel.fromJson(data);
       if (data['chatId'] == activeChatId) {
@@ -199,12 +211,14 @@ class ChatService extends ChangeNotifier {
     messages.clear();
     typingUsers.clear();
     hasMore = true;
-    socket?.emit('join_room', chatId);
-
+    
     final index = chats.indexWhere((c) => c.id == chatId);
     if (index != -1) {
       chats[index].unreadCount = 0;
+      // chats[index].isMessagingDisabled = false; 
     }
+
+    socket?.emit('join_room', chatId);
     notifyListeners();
   }
 
@@ -212,7 +226,10 @@ class ChatService extends ChangeNotifier {
     activeChatId = null;
     messages.clear();
     typingUsers.clear();
-    notifyListeners();
+    
+    Future.microtask(() {
+      notifyListeners();
+    });
   }
 
   Future<void> updateChatStatus(String chatId, Map<String, dynamic> data) async {
@@ -350,24 +367,6 @@ class ChatService extends ChangeNotifier {
     if (socket != null && userId != null && activeChatId == chatId) {
       socket!.emit('mark_as_seen', {'chatId': chatId, 'userId': userId});
     }
-  }
-
-  Future<void> forgotPassword(String email) async {
-    final response = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/users/forgot-password'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'email': email}),
-    );
-    if (response.statusCode != 200) throw Exception('Failed to send reset email');
-  }
-
-  Future<void> resetPassword(String token, String password) async {
-    final response = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/users/reset-password/$token'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'password': password}),
-    );
-    if (response.statusCode != 200) throw Exception('Failed to reset password');
   }
 
   Future<String?> createGroup(String name, List<String> memberIds) async {

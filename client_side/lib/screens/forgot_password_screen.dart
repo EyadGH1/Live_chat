@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:namer_app/services/chat_service.dart';
+import 'package:namer_app/services/auth_service.dart';
 import 'package:namer_app/theme/app_colors.dart';
 import 'package:namer_app/helpers/InputField.dart';
 import 'package:namer_app/helpers/action_button.dart';
@@ -27,7 +27,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() => _loading = true);
 
     try {
-      await ChatService().forgotPassword(email);
+      await AuthService().forgotPassword(email);
       if (mounted) {
         _showSnackBar('Reset link sent to your email');
       }

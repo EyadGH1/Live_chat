@@ -1,19 +1,17 @@
 import mongoose from 'mongoose';
 import { User } from '../models/User.js';
 import { Contact } from '../models/Contact.js';
+import { Chat } from '../models/Chat.js';
 
 export const sendContactRequest = async (req, res) => {
   try {
     const senderId = req.body.senderId;
-    const username = req.body.username;
-
-    console.log(senderId, username);
+    const { username } = req.body;
 
     if (!username) {
       return res.status(400).json({ message: 'Username is required' });
     }
 
-    //find target user
     const targetUser = await User.findOne({ username });
     if (!targetUser) {
       return res.status(404).json({ message: 'User not found' });
@@ -23,42 +21,76 @@ export const sendContactRequest = async (req, res) => {
       return res.status(400).json({ message: 'You cannot add yourself' });
     }
 
-   //check existing relationship
-    const existing = await Contact.findOne({
+    const senderContact = await Contact.findOne({
       userId: senderId,
       contactId: targetUser._id,
     });
 
-    if (existing) {
+    if (senderContact) {
       return res.status(400).json({
-        message: `Contact already ${existing.status}`,
+        message: `Contact already ${senderContact.status}`,
       });
     }
 
-    //create contact records for sender and target user. 
+    const inverseContact = await Contact.findOne({
+      userId: targetUser._id,
+      contactId: senderId,
+    });
+
+    if (inverseContact && inverseContact.status === 'accepted') {
+      await Contact.create({
+        userId: senderId,
+        contactId: targetUser._id,
+        status: 'accepted',
+        requester: senderId,
+      });
+
+      const chat = await Chat.findOne({
+        isGroup: false,
+        members: { $all: [senderId, targetUser._id] }
+      });
+
+      if (chat) {
+        const io = req.app.get('socketio');
+        if (io) {
+          io.to(chat._id.toString()).emit('chat_status', {
+            chatId: chat._id.toString(),
+            isMessagingDisabled: false
+          });
+        }
+      }
+
+      return res.status(200).json({
+        message: 'Contact restored',
+        restored: true,
+      });
+    }
+
     await Contact.insertMany([
       {
         userId: senderId,
         contactId: targetUser._id,
         status: 'pending',
-        requester: senderId
+        requester: senderId,
       },
       {
         userId: targetUser._id,
         contactId: senderId,
         status: 'pending',
-        requester: senderId
+        requester: senderId,
       },
     ]);
 
     return res.status(201).json({
       message: 'Contact request sent',
+      restored: false,
     });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ message: 'Server error' });
   }
 };
+
 
 export const getRequests = async (req, res) => {
   try {
@@ -79,20 +111,17 @@ export const getRequests = async (req, res) => {
   }
 };
 
-
 export const respondToRequest = async (req, res) => {
   const session = await mongoose.startSession();
   session.startTransaction();
 
   try {  
     const { requesterId, receiverId, action } = req.body;
-    console.log(requesterId, receiverId, action);
 
     if (!requesterId || !['accept', 'reject'].includes(action)) {
       return res.status(400).json({ message: 'Invalid parameters' });
     }
 
-    // Find the contact document for this user
     const contactDoc = await Contact.findOne({
       userId: receiverId,
       contactId: requesterId,
@@ -104,7 +133,6 @@ export const respondToRequest = async (req, res) => {
     }
 
     if (action === 'reject') {
-      // Delete both directional documents
       await Contact.deleteMany({
         $or: [
           { userId: receiverId, contactId: requesterId },
@@ -118,7 +146,6 @@ export const respondToRequest = async (req, res) => {
     }
 
     if (action === 'accept') {
-      // Update both documents to accepted
       await Contact.updateMany(
         {
           $or: [
@@ -131,10 +158,28 @@ export const respondToRequest = async (req, res) => {
 
       await session.commitTransaction();
       session.endSession();
+
+      const chat = await Chat.findOne({ 
+        isGroup: false, 
+        members: { $all: [receiverId, requesterId] } 
+      });
+
+      if (chat) {
+        const io = req.app.get('socketio');
+        if (io) {
+          io.to(chat._id.toString()).emit('chat_status', {
+            chatId: chat._id.toString(),
+            isMessagingDisabled: false
+          });
+        }
+      }
+
       return res.json({ message: 'Contact request accepted'});
     }
   } catch (err) {
-    await session.abortTransaction();
+    if (session.inTransaction()) {
+        await session.abortTransaction();
+    }
     session.endSession();
     console.error(err);
     return res.status(500).json({ message: 'Server error' });
@@ -175,19 +220,29 @@ export const deleteContact = async (req, res) => {
     const contactId = req.params.contactId;
     const userId = req.body.userId;
 
-    const contact = await Contact.findOne({
-      userId,
-      contactId
-    });
+    const contact = await Contact.findOne({ userId, contactId });
 
     if (!contact) {
       return res.status(404).json({ message: 'Contact not found' });
     }
 
-    await Contact.deleteOne({
-      userId: userId,
-      contactId: contactId,
+    await Contact.deleteOne({ userId: userId, contactId: contactId });
+
+    const chat = await Chat.findOne({
+      isGroup: false,
+      members: { $all: [userId, contactId] }
     });
+
+    if (chat) {
+      const io = req.app.get('socketio'); 
+      
+      if (io) {
+        io.to(chat._id.toString()).emit('chat_status', {
+          chatId: chat._id.toString(),
+          isMessagingDisabled: true
+        });
+      }
+    }
 
     res.json({ message: 'Contact deleted' });
   } catch (err) {

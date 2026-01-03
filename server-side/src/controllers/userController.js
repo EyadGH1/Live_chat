@@ -205,6 +205,7 @@ export const searchUserByExactUsername = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
 export const resendVerificationEmail = async (req, res) => {
   try {
     const { email } = req.body;
