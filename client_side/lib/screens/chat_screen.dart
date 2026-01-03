@@ -94,10 +94,14 @@ class _ChatScreenState extends State<ChatScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        title: const Text("Delete message?",
-            style: TextStyle(color: Colors.white)),
-        content: const Text("This message will be deleted for everyone.",
-            style: TextStyle(color: Colors.white70)),
+        title: Text(
+          "Delete message?",
+          style: TextStyle(color: Theme.of(context).textTheme.titleLarge?.color)
+        ),
+        content: Text(
+          "This message will be deleted for everyone.",
+          style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7))
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
@@ -342,7 +346,6 @@ class _ChatAppBarTitle extends StatelessWidget {
         ? AppErrorColor
         : (isPartnerOnline ? AppSuccessColor : Colors.grey);
 
-    // ✨ Envolvemos todo en GestureDetector para que sea cliqueable
     return GestureDetector(
       onTap: () {
         if (chat.isGroup) {
@@ -360,9 +363,9 @@ class _ChatAppBarTitle extends StatelessWidget {
             radius: 18,
             backgroundColor: AppPrimaryColor,
             backgroundImage: (chat.isGroup && chat.profilePicture != null && chat.profilePicture!.isNotEmpty)
-                ? NetworkImage(chat.profilePicture!) // ✨ Foto de grupo
+                ? NetworkImage(chat.profilePicture!) 
                 : (partner?.profilePicture != null && partner!.profilePicture!.isNotEmpty)
-                    ? NetworkImage(partner.profilePicture!) // ✨ Foto de partner
+                    ? NetworkImage(partner.profilePicture!)
                     : null,
             child: ((chat.isGroup ? chat.profilePicture : partner?.profilePicture) == null || 
                     (chat.isGroup ? chat.profilePicture : partner?.profilePicture)!.isEmpty)
