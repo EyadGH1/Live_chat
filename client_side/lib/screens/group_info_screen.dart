@@ -26,20 +26,22 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
 
   Future<void> _updatePhoto() async {
     final picker = ImagePicker();
-    final XFile? pickedFile = await picker.pickImage(source: ImageSource.gallery);
-    
+    final XFile? pickedFile =
+        await picker.pickImage(source: ImageSource.gallery);
+
     if (pickedFile != null) {
       setState(() => _isUpdating = true);
       final chatService = context.read<ChatService>();
-      
-      final imageUrl = await chatService.uploadImage(File(pickedFile.path));
-      
+
+      final imageUrl = await chatService.uploadImage(XFile(pickedFile.path));
+
       if (imageUrl != null) {
-        final updated = await chatService.updateGroupInfo(_currentChat.id, profilePicture: imageUrl);
-        
+        final updated = await chatService.updateGroupInfo(_currentChat.id,
+            profilePicture: imageUrl);
+
         if (mounted && updated != null) {
           setState(() {
-            _currentChat = updated; 
+            _currentChat = updated;
             _isUpdating = false;
           });
 
@@ -72,8 +74,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text('Group Info', style: TextStyle(color: Theme.of(context).appBarTheme.foregroundColor)),
-        iconTheme: IconThemeData(color: Theme.of(context).appBarTheme.foregroundColor),
+        title: Text('Group Info',
+            style: TextStyle(
+                color: Theme.of(context).appBarTheme.foregroundColor)),
+        iconTheme:
+            IconThemeData(color: Theme.of(context).appBarTheme.foregroundColor),
         backgroundColor: Colors.transparent,
       ),
       body: ListView(
@@ -85,10 +90,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 CircleAvatar(
                   radius: 70,
                   backgroundColor: AppPrimaryColor,
-                  backgroundImage: (_currentChat.profilePicture != null && _currentChat.profilePicture!.isNotEmpty)
+                  backgroundImage: (_currentChat.profilePicture != null &&
+                          _currentChat.profilePicture!.isNotEmpty)
                       ? NetworkImage(_currentChat.profilePicture!)
                       : null,
-                  child: (_currentChat.profilePicture == null || _currentChat.profilePicture!.isEmpty)
+                  child: (_currentChat.profilePicture == null ||
+                          _currentChat.profilePicture!.isEmpty)
                       ? const Icon(Icons.group, size: 70, color: Colors.white)
                       : null,
                 ),
@@ -99,13 +106,17 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     backgroundColor: AppPrimaryColor,
                     radius: 20,
                     child: IconButton(
-                      icon: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
+                      icon: const Icon(Icons.camera_alt,
+                          color: Colors.white, size: 20),
                       onPressed: _updatePhoto,
                     ),
                   ),
                 ),
                 if (_isUpdating)
-                  const Positioned.fill(child: Center(child: CircularProgressIndicator(color: Colors.white))),
+                  const Positioned.fill(
+                      child: Center(
+                          child:
+                              CircularProgressIndicator(color: Colors.white))),
               ],
             ),
           ),
@@ -113,16 +124,17 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           Center(
             child: Text(
               _currentChat.name,
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: textColor),
+              style: TextStyle(
+                  fontSize: 26, fontWeight: FontWeight.bold, color: textColor),
             ),
           ),
           const SizedBox(height: 40),
-          Text(
-            'MEMBERS (${_currentChat.members.length})', 
-            style: TextStyle(fontWeight: FontWeight.bold, color: secondaryTextColor, fontSize: 13)
-          ),
+          Text('MEMBERS (${_currentChat.members.length})',
+              style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: secondaryTextColor,
+                  fontSize: 13)),
           const Divider(),
-          
           ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -133,18 +145,21 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(
                   backgroundColor: AppPrimaryColor,
-                  backgroundImage: (member.profilePicture != null && member.profilePicture!.isNotEmpty)
+                  backgroundImage: (member.profilePicture != null &&
+                          member.profilePicture!.isNotEmpty)
                       ? NetworkImage(member.profilePicture!)
                       : null,
-                  child: (member.profilePicture == null || member.profilePicture!.isEmpty)
-                      ? Text(member.username[0].toUpperCase(), style: const TextStyle(color: Colors.white))
+                  child: (member.profilePicture == null ||
+                          member.profilePicture!.isEmpty)
+                      ? Text(member.username[0].toUpperCase(),
+                          style: const TextStyle(color: Colors.white))
                       : null,
                 ),
-                title: Text(
-                  member.displayName ?? member.username, 
-                  style: TextStyle(color: textColor, fontWeight: FontWeight.w600)
-                ),
-                subtitle: Text(member.email, style: TextStyle(color: secondaryTextColor, fontSize: 12)),
+                title: Text(member.displayName ?? member.username,
+                    style: TextStyle(
+                        color: textColor, fontWeight: FontWeight.w600)),
+                subtitle: Text(member.email,
+                    style: TextStyle(color: secondaryTextColor, fontSize: 12)),
               );
             },
           ),

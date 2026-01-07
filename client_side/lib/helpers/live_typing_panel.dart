@@ -122,21 +122,27 @@ class _LiveTypingPanelState extends State<LiveTypingPanel> {
                           child: CircleAvatar(
                             radius: 18,
                             backgroundColor: _getUserColor(uid),
-                            backgroundImage: (profilePic != null && profilePic.isNotEmpty)
+                            // Verification: Ensure the URL isn't just an empty string
+                            backgroundImage: (profilePic != null &&
+                                    profilePic.trim().isNotEmpty)
                                 ? NetworkImage(profilePic)
                                 : null,
-                            child: (profilePic == null || profilePic.isEmpty)
+                            child: (profilePic == null ||
+                                    profilePic.trim().isEmpty)
                                 ? Text(
-                                    name[0].toUpperCase(),
+                                    name.isNotEmpty
+                                        ? name[0].toUpperCase()
+                                        : "?",
                                     style: const TextStyle(
                                         color: Colors.white,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.bold),
                                   )
                                 : null,
-                            ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },
@@ -148,7 +154,7 @@ class _LiveTypingPanelState extends State<LiveTypingPanel> {
             width: double.infinity,
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             padding: const EdgeInsets.all(12),
-            constraints: const BoxConstraints(maxHeight: 85), 
+            constraints: const BoxConstraints(maxHeight: 85),
             decoration: BoxDecoration(
               color: Colors.purple.withOpacity(0.2),
               borderRadius: BorderRadius.circular(15),
