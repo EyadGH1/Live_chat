@@ -8,7 +8,7 @@ import '../helpers/chat_widgets.dart';
 import '../helpers/live_typing_panel.dart';
 import '../models/chat.dart';
 import 'add_members_screen.dart';
-import 'group_info_screen.dart'; 
+import 'group_info_screen.dart';
 
 class ChatScreen extends StatefulWidget {
   final String chatId;
@@ -81,7 +81,7 @@ class _ChatScreenState extends State<ChatScreen> {
         await picker.pickImage(source: ImageSource.gallery);
 
     if (pickedFile != null) {
-      final imageUrl = await chatService.uploadImage(File(pickedFile.path));
+      final imageUrl = await chatService.uploadImage(XFile(pickedFile.path));
 
       if (imageUrl != null) {
         chatService.sendMessage(widget.chatId, "", imageUrl: imageUrl);
@@ -94,14 +94,16 @@ class _ChatScreenState extends State<ChatScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        title: Text(
-          "Delete message?",
-          style: TextStyle(color: Theme.of(context).textTheme.titleLarge?.color)
-        ),
-        content: Text(
-          "This message will be deleted for everyone.",
-          style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7))
-        ),
+        title: Text("Delete message?",
+            style: TextStyle(
+                color: Theme.of(context).textTheme.titleLarge?.color)),
+        content: Text("This message will be deleted for everyone.",
+            style: TextStyle(
+                color: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.color
+                    ?.withOpacity(0.7))),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
@@ -128,11 +130,17 @@ class _ChatScreenState extends State<ChatScreen> {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         title: Text(
           "Leave Group?",
-          style: TextStyle(color: Theme.of(context).textTheme.titleLarge?.color),
+          style:
+              TextStyle(color: Theme.of(context).textTheme.titleLarge?.color),
         ),
         content: Text(
           "Are you sure you want to leave this group? You can only rejoin if someone adds you back.",
-          style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7)),
+          style: TextStyle(
+              color: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.color
+                  ?.withOpacity(0.7)),
         ),
         actions: [
           TextButton(
@@ -205,7 +213,8 @@ class _ChatScreenState extends State<ChatScreen> {
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        iconTheme: IconThemeData(color: Theme.of(context).appBarTheme.foregroundColor),
+        iconTheme:
+            IconThemeData(color: Theme.of(context).appBarTheme.foregroundColor),
         title: _ChatAppBarTitle(isConnected: isConnected, chat: chat),
         actions: [
           if (chat.isGroup)
@@ -230,10 +239,18 @@ class _ChatScreenState extends State<ChatScreen> {
                   value: 'add_members',
                   child: Row(
                     children: [
-                      Icon(Icons.person_add_alt_1, color: Theme.of(context).iconTheme.color?.withOpacity(0.7)),
+                      Icon(Icons.person_add_alt_1,
+                          color: Theme.of(context)
+                              .iconTheme
+                              .color
+                              ?.withOpacity(0.7)),
                       SizedBox(width: 12),
                       Text('Add Members',
-                          style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color)),
+                          style: TextStyle(
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .bodyLarge
+                                  ?.color)),
                     ],
                   ),
                 ),
@@ -273,39 +290,42 @@ class _ChatScreenState extends State<ChatScreen> {
                 return MessageBubble(
                   isMe: isMe,
                   message: msg.text,
-                  senderName: chat.isGroup ? (msg.senderName ?? _getMemberName(chat, msg.senderId)) : null,
+                  senderName: chat.isGroup
+                      ? (msg.senderName ?? _getMemberName(chat, msg.senderId))
+                      : null,
                   imageUrl: msg.imageUrl,
                   time: msg.timestamp,
                   status: msg.status,
-                  onLongPress: isMe ? () => _showDeleteDialog(context, msg.id) : null,
+                  onLongPress:
+                      isMe ? () => _showDeleteDialog(context, msg.id) : null,
                 );
               },
             ),
           ),
           LiveTypingPanel(typingUsers: chatService.typingUsers),
-          if(chat.isMessagingDisabled)
-          _buildDisabledBanner(context)
+          if (chat.isMessagingDisabled)
+            _buildDisabledBanner(context)
           else
-          _ChatInputBar(
-            controller: _messageController,
-            onChanged: (text) =>
-                chatService.sendTypingUpdate(widget.chatId, text),
-            onSend: () => _sendMessageAction(chatService),
-            onAdd: () => _pickAndSendImage(chatService),
-          ),
+            _ChatInputBar(
+              controller: _messageController,
+              onChanged: (text) =>
+                  chatService.sendTypingUpdate(widget.chatId, text),
+              onSend: () => _sendMessageAction(chatService),
+              onAdd: () => _pickAndSendImage(chatService),
+            ),
         ],
       ),
     );
   }
-  String _getMemberName(ChatModel chat, String senderId) {
-  try {
-    final member = chat.members.firstWhere((m) => m.id == senderId);
-    return member.displayName ?? member.username;
-  } catch (e) {
-    return "User"; 
-  }
-}
 
+  String _getMemberName(ChatModel chat, String senderId) {
+    try {
+      final member = chat.members.firstWhere((m) => m.id == senderId);
+      return member.displayName ?? member.username;
+    } catch (e) {
+      return "User";
+    }
+  }
 }
 
 Widget _buildDisabledBanner(BuildContext context) {
@@ -318,15 +338,26 @@ Widget _buildDisabledBanner(BuildContext context) {
     ),
     child: Column(
       children: [
-        Icon(Icons.lock_outline, color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.5), size: 20),
+        Icon(Icons.lock_outline,
+            color:
+                Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.5),
+            size: 20),
         SizedBox(height: 8),
         Text(
           "Messaging is disabled for this chat",
-          style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color, fontSize: 14),
+          style: TextStyle(
+              color: Theme.of(context).textTheme.bodyLarge?.color,
+              fontSize: 14),
         ),
         Text(
           "You must be contacts to send messages.",
-          style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6), fontSize: 12),
+          style: TextStyle(
+              color: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.color
+                  ?.withOpacity(0.6),
+              fontSize: 12),
         ),
       ],
     ),
@@ -371,16 +402,28 @@ class _ChatAppBarTitle extends StatelessWidget {
           CircleAvatar(
             radius: 18,
             backgroundColor: AppPrimaryColor,
-            backgroundImage: (chat.isGroup && chat.profilePicture != null && chat.profilePicture!.isNotEmpty)
-                ? NetworkImage(chat.profilePicture!) 
-                : (partner?.profilePicture != null && partner!.profilePicture!.isNotEmpty)
+            backgroundImage: (chat.isGroup &&
+                    chat.profilePicture != null &&
+                    chat.profilePicture!.isNotEmpty)
+                ? NetworkImage(chat.profilePicture!)
+                : (partner?.profilePicture != null &&
+                        partner!.profilePicture!.isNotEmpty)
                     ? NetworkImage(partner.profilePicture!)
                     : null,
-            child: ((chat.isGroup ? chat.profilePicture : partner?.profilePicture) == null || 
-                    (chat.isGroup ? chat.profilePicture : partner?.profilePicture)!.isEmpty)
+            child: ((chat.isGroup
+                            ? chat.profilePicture
+                            : partner?.profilePicture) ==
+                        null ||
+                    (chat.isGroup
+                            ? chat.profilePicture
+                            : partner?.profilePicture)!
+                        .isEmpty)
                 ? Text(
                     chat.name.isNotEmpty ? chat.name[0].toUpperCase() : '?',
-                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold),
                   )
                 : null,
           ),
@@ -391,19 +434,27 @@ class _ChatAppBarTitle extends StatelessWidget {
               Text(
                 chat.name,
                 style: TextStyle(
-                    color: Theme.of(context).appBarTheme.foregroundColor, // ✨ Adaptable
+                    color: Theme.of(context)
+                        .appBarTheme
+                        .foregroundColor, // ✨ Adaptable
                     fontSize: 16,
                     fontWeight: FontWeight.bold),
               ),
               Row(
                 children: [
                   Container(
-                    width: 6, height: 6,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: statusColor),
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                        shape: BoxShape.circle, color: statusColor),
                   ),
                   const SizedBox(width: 4),
-                  Text(statusText,
-                    style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.w500),
+                  Text(
+                    statusText,
+                    style: TextStyle(
+                        color: statusColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -444,21 +495,23 @@ class _ChatInputBar extends StatelessWidget {
           Expanded(
             child: TextField(
               controller: controller,
-              style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
+              style: TextStyle(
+                  color: Theme.of(context).textTheme.bodyLarge?.color),
               onChanged: onChanged,
               onSubmitted: (_) => onSend(),
               decoration: InputDecoration(
                 hintText: 'Type a message...',
                 hintStyle: TextStyle(color: Theme.of(context).hintColor),
                 filled: true,
-                fillColor: Theme.of(context).brightness == Brightness.dark 
-                    ? Colors.grey[800] 
+                fillColor: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.grey[800]
                     : Colors.grey[200],
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(25.0),
                   borderSide: BorderSide.none,
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               ),
             ),
           ),
