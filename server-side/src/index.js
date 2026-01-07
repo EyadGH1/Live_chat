@@ -60,7 +60,7 @@ app.use('/users', userRoutes);
 app.use('/messages', messageRoutes);
 app.use('/contacts', contactRoutes);
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // Binding to '0.0.0.0' so your physical phone can connect to the server
 server.listen(PORT, '0.0.0.0', () => {
