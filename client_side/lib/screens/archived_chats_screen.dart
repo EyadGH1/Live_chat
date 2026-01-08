@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:namer_app/helpers/home_widgets.dart';
 import 'package:namer_app/services/chat_service.dart';
 import 'package:namer_app/models/chat.dart';
-import 'package:namer_app/theme/app_colors.dart';
 import 'package:namer_app/helpers/chat_tile.dart';
 
 class ArchivedChatsScreen extends StatelessWidget {

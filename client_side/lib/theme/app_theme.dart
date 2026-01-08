@@ -8,7 +8,7 @@ class AppTheme {
     scaffoldBackgroundColor: Colors.white,
     cardColor: Colors.grey[100], 
     
-    colorScheme: ColorScheme.light(
+    colorScheme: const ColorScheme.light(
       primary: AppPrimaryColor,
       secondary: AppSuccessColor,
       surface: Colors.white,
@@ -36,7 +36,7 @@ class AppTheme {
     scaffoldBackgroundColor: AppDarkBackground,
     cardColor: const Color(0xFF1E1E1E), 
 
-    colorScheme: ColorScheme.dark(
+    colorScheme: const ColorScheme.dark(
       primary: AppPrimaryColor,
       secondary: AppSuccessColor,
       surface: AppDarkBackground,

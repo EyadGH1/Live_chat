@@ -2,7 +2,6 @@ import { Chat } from "../models/Chat.js";
 import { Message } from "../models/Message.js";
 import { User } from "../models/User.js";
 import { ChatMember } from "../models/ChatMember.js";
-import crypto from "crypto";
 import { Contact } from "../models/Contact.js";
 import mongoose from "mongoose";
 
@@ -143,24 +142,24 @@ export const getChatsByUserId = async (req, res) => {
         return {
           _id: chat._id,
           isGroup: chat.isGroup,
-          profilePicture: chat.profilePicture, 
+          profilePicture: chat.profilePicture,
           isFavorite: cm.isFavorite,
           isArchived: cm.isArchived,
           name: chat.isGroup
-              ? chat.name 
-              : (function() {
-                  const partner = chat.members.find((m) => m._id.toString() !== userId);
-                  return (partner?.displayName && partner.displayName.trim() !== "") 
-                    ? partner.displayName 
-                    : (partner?.username || "Unknown");
-                })(),
+            ? chat.name
+            : (function () {
+              const partner = chat.members.find((m) => m._id.toString() !== userId);
+              return (partner?.displayName && partner.displayName.trim() !== "")
+                ? partner.displayName
+                : (partner?.username || "Unknown");
+            })(),
           members: chat.members,
           lastMessage: chat.lastMessage ? {
-                _id: chat.lastMessage._id,
-                text: chat.lastMessage.text,
-                sender: chat.lastMessage.sender?.username || "System",
-                createdAt: chat.lastMessage.createdAt,
-              } : null,
+            _id: chat.lastMessage._id,
+            text: chat.lastMessage.text,
+            sender: chat.lastMessage.sender?.username || "System",
+            createdAt: chat.lastMessage.createdAt,
+          } : null,
           updatedAt: chat.updatedAt,
         };
       });
@@ -168,6 +167,65 @@ export const getChatsByUserId = async (req, res) => {
     return res.status(200).json(formattedChats);
   } catch (err) {
     res.status(500).json({ error: "Failed to fetch chats." });
+  }
+};
+
+export const getSingleChat = async (req, res) => {
+  try {
+    const { chatId, userId } = req.params;
+
+    if (!userId) {
+      return res.status(400).json({ error: "userId is required" });
+    }
+
+    const chatMember = await ChatMember.findOne({
+      userId,
+      chatId,
+      deletedAt: null
+    })
+      .populate({
+        path: "chatId",
+        populate: [
+          { path: "members", select: "username displayName profilePicture" },
+          { path: "lastMessage", populate: { path: "sender", select: "username" } },
+        ],
+      });
+
+    // If no ChatMember found or chat doesn't exist
+    if (!chatMember || !chatMember.chatId) {
+      return res.status(404).json({ error: "Chat not found" });
+    }
+
+    const chat = chatMember.chatId;
+
+    const formattedChat = {
+      _id: chat._id,
+      isGroup: chat.isGroup,
+      profilePicture: chat.profilePicture,
+      isFavorite: chatMember.isFavorite,
+      isArchived: chatMember.isArchived,
+      name: chat.isGroup
+        ? chat.name
+        : (function () {
+          const partner = chat.members.find((m) => m._id.toString() !== userId);
+          return (partner?.displayName && partner.displayName.trim() !== "")
+            ? partner.displayName
+            : (partner?.username || "Unknown");
+        })(),
+      members: chat.members,
+      lastMessage: chat.lastMessage ? {
+        _id: chat.lastMessage._id,
+        text: chat.lastMessage.text,
+        sender: chat.lastMessage.sender?.username || "System",
+        createdAt: chat.lastMessage.createdAt,
+      } : null,
+      updatedAt: chat.updatedAt,
+    };
+
+    return res.status(200).json(formattedChat);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch chat" });
   }
 };
 
@@ -270,6 +328,19 @@ export const addGroupMembers = async (req, res) => {
     );
 
     await session.commitTransaction();
+
+    await chat.populate([
+      { path: 'members', select: 'username email displayName profilePicture' },
+      { path: 'lastMessage' }
+    ]);
+
+    const io = req.app.get('socketio');
+
+    io.to(chatId).emit('members_added', {
+      chatId,
+      newMembers: chat.members
+    });
+
     res.status(200).json({ message: "Members added successfully", chat });
   } catch (err) {
     await session.abortTransaction();
@@ -343,6 +414,16 @@ export const leaveGroup = async (req, res) => {
 
     await session.commitTransaction();
     session.endSession();
+
+    const io = req.app.get('socketio');
+
+    if (io) {
+      io.to(chatId).emit('member_left', {
+        chatId,
+        userId
+      });
+    }
+
     return res.status(200).json({
       message: "Left group successfully",
       newAdmin: chat.groupAdmin,
