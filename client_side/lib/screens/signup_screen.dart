@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:namer_app/api_config.dart';
 import 'package:namer_app/helpers/logo.dart';
-import 'package:namer_app/helpers/InputField.dart';
+import 'package:namer_app/helpers/Input_field.dart';
 import 'package:namer_app/theme/app_colors.dart';
 import 'package:namer_app/helpers/action_button.dart';
 

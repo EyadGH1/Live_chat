@@ -8,6 +8,7 @@ import {
   addGroupMembers,
   leaveGroup,
   updateGroupInfo,
+  getSingleChat,
 } from "../controllers/chatController.js";
 
 const router = express.Router();
@@ -15,6 +16,7 @@ const router = express.Router();
 router.post("/", createChat);
 router.post("/start_chat", startChatWithContact);
 router.get("/:userId", getChatsByUserId);
+router.get("/single-chat/:chatId/user/:userId", getSingleChat);
 router.delete("/:chatId", deleteChat);
 router.patch("/:chatId/status", updateChatStatus);
 router.post("/:chatId/add-members", addGroupMembers);

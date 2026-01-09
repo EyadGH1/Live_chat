@@ -10,7 +10,7 @@ class HomepageService {
   Future<List<ChatModel>> getUserChats() async {
     try {
       final user = await _authService.getUser();
-      if(user == null){
+      if (user == null) {
         throw Exception("User session not found");
       }
       final userId = user.id;

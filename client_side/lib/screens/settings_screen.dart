@@ -106,10 +106,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(
         // FIXED: Using Expanded here prevents the 26px RenderFlex overflow.
-        title: Row(
+        title: const Row(
           children: [
-            const Icon(Icons.settings),
-            const SizedBox(width: 10),
+            Icon(Icons.settings),
+            SizedBox(width: 10),
             Expanded(
               child: Text(
                 'Profile & Settings',

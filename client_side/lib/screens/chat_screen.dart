@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
@@ -134,7 +133,7 @@ class _ChatScreenState extends State<ChatScreen> {
               TextStyle(color: Theme.of(context).textTheme.titleLarge?.color),
         ),
         content: Text(
-          "Are you sure you want to leave this group? You can only rejoin if someone adds you back.",
+          "Are you sure you want to leave this group? You can only rejoin if someone adds you back and this action also removes the group from your chats.",
           style: TextStyle(
               color: Theme.of(context)
                   .textTheme
@@ -244,7 +243,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               .iconTheme
                               .color
                               ?.withOpacity(0.7)),
-                      SizedBox(width: 12),
+                      const SizedBox(width: 12),
                       Text('Add Members',
                           style: TextStyle(
                               color: Theme.of(context)
@@ -342,7 +341,7 @@ Widget _buildDisabledBanner(BuildContext context) {
             color:
                 Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.5),
             size: 20),
-        SizedBox(height: 8),
+        const SizedBox(height: 8),
         Text(
           "Messaging is disabled for this chat",
           style: TextStyle(

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:namer_app/models/contact.dart';
 import 'package:namer_app/models/message.dart';
+import 'package:namer_app/services/contact_provider.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:http/http.dart' as http;
 import '../api_config.dart';
@@ -15,9 +17,11 @@ import 'package:http_parser/http_parser.dart';
 class ChatService extends ChangeNotifier {
   IO.Socket? socket;
   final AuthService _authService = AuthService();
+  final ContactProvider contactProvider;
 
   List<ChatModel> chats = [];
   List<MessageModel> messages = [];
+
   String? userId;
   String? userName;
   String? activeChatId;
@@ -34,6 +38,8 @@ class ChatService extends ChangeNotifier {
   Timer? _typingTimer;
 
   int get typingCount => typingUsers.length;
+
+  ChatService(this.contactProvider);
 
   Future<void> init() async {
     final user = await _authService.getUser();
@@ -78,7 +84,38 @@ class ChatService extends ChangeNotifier {
       }
     });
 
-    socket!.on('receive_message_global', (data) {
+    socket?.on('members_added', (data) {
+      final String chatId = data['chatId'];
+      final List rawMembers = data['newMembers'];
+
+      final index = chats.indexWhere((c) => c.id == chatId);
+      if (index != -1) {
+        final List<User> newUsers =
+            rawMembers.map((m) => User.fromJson(m)).toList();
+
+        for (var user in newUsers) {
+          if (!chats[index].members.any((m) => m.id == user.id)) {
+            chats[index].members.add(user);
+          }
+        }
+        notifyListeners();
+      }
+    });
+
+    socket?.on('member_left', (data) {
+      final String chatId = data['chatId'];
+      final String leftUserId = data['userId'];
+
+      final index = chats.indexWhere((c) => c.id == chatId);
+
+      if (index != -1) {
+        chats[index].members.removeWhere((m) => m.id == leftUserId);
+
+        notifyListeners();
+      }
+    });
+
+    socket!.on('receive_message_global', (data) async {
       final String incomingChatId = data['chatId'];
       final index = chats.indexWhere((c) => c.id == incomingChatId);
 
@@ -98,6 +135,23 @@ class ChatService extends ChangeNotifier {
         final chatToMove = chats.removeAt(index);
         chats.insert(0, chatToMove);
         notifyListeners();
+      } else {
+        final newChat = await fetchSingleChat(incomingChatId);
+
+        if (newChat != null) {
+          newChat.lastMessage = LastMessage(
+            id: data['_id'],
+            text: data['text'],
+            sender: data['sender'],
+            status: data['status'] ?? 'sent',
+            createdAt: DateTime.parse(data['createdAt']),
+          );
+
+          newChat.unreadCount = 1;
+
+          chats.insert(0, newChat);
+          notifyListeners();
+        }
       }
     });
 
@@ -178,6 +232,19 @@ class ChatService extends ChangeNotifier {
       });
       notifyListeners();
     });
+
+    //contact logic listeners
+    socket?.on('contact:request_received', (data) {
+      print('socket event triggered: contact:request_received');
+      final newRequest = ContactModel.fromJson(data);
+      contactProvider.addPendingRequest(newRequest);
+    });
+
+    socket?.on('contact:request_accepted', (data) {
+      print('socket event triggered: contact:request_accepted');
+      final newContact = ContactModel.fromJson(data);
+      contactProvider.addAcceptedContact(newContact);
+    });
   }
 
   Future<User?> updateProfile(
@@ -253,10 +320,12 @@ class ChatService extends ChangeNotifier {
       if (response.statusCode == 200) {
         final index = chats.indexWhere((c) => c.id == chatId);
         if (index != -1) {
-          if (data.containsKey('isFavorite'))
+          if (data.containsKey('isFavorite')) {
             chats[index].isFavorite = data['isFavorite'];
-          if (data.containsKey('isArchived'))
+          }
+          if (data.containsKey('isArchived')) {
             chats[index].isArchived = data['isArchived'];
+          }
 
           chats.sort((a, b) {
             if (a.isFavorite && !b.isFavorite) return -1;
@@ -453,7 +522,21 @@ class ChatService extends ChangeNotifier {
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'newMemberIds': newUserIds}),
       );
-      return response.statusCode == 200;
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data = jsonDecode(response.body);
+
+        final updatedChat = ChatModel.fromJson(data['chat']);
+
+        final index = chats.indexWhere((c) => c.id == chatId);
+
+        if (index != -1) {
+          chats[index] = updatedChat;
+
+          notifyListeners();
+        }
+        return true;
+      }
+      return false;
     } catch (e) {
       print("Error adding members: $e");
       return false;
@@ -470,8 +553,9 @@ class ChatService extends ChangeNotifier {
 
       if (response.statusCode == 200) {
         chats.removeWhere((c) => c.id == chatId);
-        socket?.emit('leave_room', chatId);
-        if (activeChatId == chatId) leaveChat();
+        if (activeChatId == chatId) {
+          leaveChat();
+        }
         notifyListeners();
         return true;
       }
@@ -506,6 +590,32 @@ class ChatService extends ChangeNotifier {
       return null;
     } catch (e) {
       print("Error updating group info: $e");
+      return null;
+    }
+  }
+
+  Future<ChatModel?> fetchSingleChat(String chatId) async {
+    try {
+      final user = await _authService.getUser();
+      if (user == null) {
+        throw Exception("User session not found");
+      }
+      final userId = user.id;
+
+      final url = Uri.parse(
+          '${ApiConfig.baseUrl}/chats/single-chat/$chatId/user/$userId');
+
+      final response = await http.get(url);
+
+      if (response.statusCode == 200) {
+        final chatJson = jsonDecode(response.body);
+        return ChatModel.fromJson(chatJson, currentUserId: userId);
+      } else {
+        print('Failed to fetch chat: ${response.statusCode}');
+        return null;
+      }
+    } catch (e) {
+      print('Error fetching single chat: $e');
       return null;
     }
   }

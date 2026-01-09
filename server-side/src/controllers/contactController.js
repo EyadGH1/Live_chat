@@ -38,7 +38,7 @@ export const sendContactRequest = async (req, res) => {
     });
 
     if (inverseContact && inverseContact.status === 'accepted') {
-      await Contact.create({
+      const newContactDoc = await Contact.create({
         userId: senderId,
         contactId: targetUser._id,
         status: 'accepted',
@@ -50,9 +50,9 @@ export const sendContactRequest = async (req, res) => {
         members: { $all: [senderId, targetUser._id] }
       });
 
-      if (chat) {
-        const io = req.app.get('socketio');
-        if (io) {
+      const io = req.app.get('socketio');
+      if (io) {
+        if (chat) {
           io.to(chat._id.toString()).emit('chat_status', {
             chatId: chat._id.toString(),
             isMessagingDisabled: false
@@ -60,13 +60,28 @@ export const sendContactRequest = async (req, res) => {
         }
       }
 
+      io.to(senderId.toString()).emit('contact:request_accepted', {
+        _id: newContactDoc._id,
+        userId: senderId.toString(),
+        contactId: {
+          _id: targetUser._id.toString(),
+          username: targetUser.username,
+          email: targetUser.email,
+          displayName: targetUser.displayName || targetUser.username,
+          profilePicture: targetUser.profilePicture
+        },
+        status: 'accepted',
+        requester: senderId.toString(),
+        isFavorite: false,
+      });
+
       return res.status(200).json({
         message: 'Contact restored',
         restored: true,
       });
     }
 
-    await Contact.insertMany([
+    const newDocs = await Contact.insertMany([
       {
         userId: senderId,
         contactId: targetUser._id,
@@ -81,6 +96,28 @@ export const sendContactRequest = async (req, res) => {
       },
     ]);
 
+    const sender = await User.findById(senderId).select('username email displayName profilePicture');
+    const io = req.app.get('socketio');
+
+    if (io && sender) {
+      // 3. Emit to the target user using the SECOND doc (the receiver's version)
+      io.to(targetUser._id.toString()).emit('contact:request_received', {
+        _id: newDocs[1]._id,
+        userId: targetUser._id.toString(),
+        contactId: {
+          _id: sender._id.toString(),
+          username: sender.username,
+          email: sender.email,
+          displayName: sender.displayName || sender.username,
+          profilePicture: sender.profilePicture
+        },
+        status: 'pending',
+        requester: senderId.toString(),
+        isFavorite: false,
+        createdAt: newDocs[1].createdAt,
+      });
+    }
+
     return res.status(201).json({
       message: 'Contact request sent',
       restored: false,
@@ -94,12 +131,12 @@ export const sendContactRequest = async (req, res) => {
 
 export const getRequests = async (req, res) => {
   try {
-    const userId = req.params.userId;   
+    const userId = req.params.userId;
 
     const requests = await Contact.find({
       userId,
       status: 'pending',
-      requester: {$ne: userId}
+      requester: { $ne: userId }
     })
       .populate('contactId', 'username email')
       .sort({ createdAt: -1 });
@@ -115,7 +152,7 @@ export const respondToRequest = async (req, res) => {
   const session = await mongoose.startSession();
   session.startTransaction();
 
-  try {  
+  try {
     const { requesterId, receiverId, action } = req.body;
 
     if (!requesterId || !['accept', 'reject'].includes(action)) {
@@ -156,29 +193,52 @@ export const respondToRequest = async (req, res) => {
         { status: 'accepted' }
       ).session(session);
 
+      const receiverUser = await User.findById(receiverId).select('username email displayName profilePicture');
+
+      const requesterDoc = await Contact.findOne({
+        userId: requesterId,
+        contactId: receiverId
+      }).session(session);
+
       await session.commitTransaction();
       session.endSession();
 
-      const chat = await Chat.findOne({ 
-        isGroup: false, 
-        members: { $all: [receiverId, requesterId] } 
-      });
+      const io = req.app.get('socketio');
+      if (io) {
+        const chat = await Chat.findOne({
+          isGroup: false,
+          members: { $all: [receiverId, requesterId] }
+        });
 
-      if (chat) {
-        const io = req.app.get('socketio');
-        if (io) {
+        if (chat) {
           io.to(chat._id.toString()).emit('chat_status', {
             chatId: chat._id.toString(),
             isMessagingDisabled: false
           });
         }
+
+        io.to(requesterId).emit('contact:request_accepted', {
+          _id: requesterDoc._id,
+          userId: requesterId,
+          contactId: {
+            _id: receiverUser._id,
+            username: receiverUser.username,
+            email: receiverUser.email,
+            displayName: receiverUser.displayName || receiverUser.username,
+            profilePicture: receiverUser.profilePicture
+          },
+          status: 'accepted',
+          requester: requesterId,
+          isFavorite: false,
+          updatedAt: new Date().toISOString()
+        });
       }
 
-      return res.json({ message: 'Contact request accepted'});
+      return res.json({ message: 'Contact request accepted' });
     }
   } catch (err) {
     if (session.inTransaction()) {
-        await session.abortTransaction();
+      await session.abortTransaction();
     }
     session.endSession();
     console.error(err);
@@ -234,8 +294,8 @@ export const deleteContact = async (req, res) => {
     });
 
     if (chat) {
-      const io = req.app.get('socketio'); 
-      
+      const io = req.app.get('socketio');
+
       if (io) {
         io.to(chat._id.toString()).emit('chat_status', {
           chatId: chat._id.toString(),

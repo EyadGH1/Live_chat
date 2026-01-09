@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:namer_app/services/auth_service.dart';
 import 'package:namer_app/theme/app_colors.dart';
-import 'package:namer_app/helpers/InputField.dart';
+import 'package:namer_app/helpers/Input_field.dart';
 import 'package:namer_app/helpers/action_button.dart';
 import 'package:namer_app/helpers/logo.dart';
 

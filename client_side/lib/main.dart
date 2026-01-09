@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:namer_app/router.dart';
+import 'package:namer_app/services/contact_provider.dart';
 import 'package:provider/provider.dart';
 import 'theme/theme_provider.dart';
 import 'theme/app_theme.dart';
 import 'services/chat_service.dart';
-import 'services/auth_service.dart';
 
 void main() async {
   // Required to ensure Flutter is ready before calling async services
@@ -12,12 +12,14 @@ void main() async {
 
   //await AuthService().clearUserData();
 
-  final chatService = ChatService();
+  final contactProvider = ContactProvider();
+  final chatService = ChatService(contactProvider);
   
   runApp(
     MultiProvider(providers: [
       ChangeNotifierProvider(create: (_) => chatService),
       ChangeNotifierProvider(create: (_) => ThemeProvider()),
+      ChangeNotifierProvider(create: (_) => contactProvider),
     ],
     child: const MainApp(),
     ),
