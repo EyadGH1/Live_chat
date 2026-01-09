@@ -4,7 +4,8 @@ class ChatModel {
   final String id;
   final String name;
   final bool isGroup;
-  final String? joinCode;
+  final String? profilePicture;
+  bool isMessagingDisabled;
   final List<User> members;
   LastMessage? lastMessage;
   final DateTime? updatedAt;
@@ -17,7 +18,8 @@ class ChatModel {
     required this.id,
     required this.name,
     required this.isGroup,
-    this.joinCode,
+    this.profilePicture,
+    this.isMessagingDisabled = false,
     required this.members,
     this.lastMessage,
     this.updatedAt,
@@ -46,7 +48,9 @@ class ChatModel {
             (m) => m.id != currentUserId,
             orElse: () => membersList.first,
           );
-          displayName = otherMember.username;
+          displayName = (otherMember.displayName != null && otherMember.displayName!.isNotEmpty)
+              ? otherMember.displayName!
+              : otherMember.username;
         } catch (e) {
           displayName = 'Chat';
         }
@@ -70,7 +74,7 @@ class ChatModel {
       id: json['_id']?.toString() ?? json['id']?.toString() ?? '',
       name: displayName.isEmpty ? 'Unknown Chat' : displayName,
       isGroup: json['isGroup'] ?? false,
-      joinCode: json['joinCode']?.toString(),
+      profilePicture: json['profilePicture']?.toString(),
       members: membersList,
       lastMessage: json['lastMessage'] != null
           ? LastMessage.fromJson(json['lastMessage'])
@@ -90,7 +94,7 @@ class ChatModel {
       '_id': id,
       'name': name,
       'isGroup': isGroup,
-      'joinCode': joinCode,
+      'profilePicture': profilePicture,
       'members': members.map((m) => m.toJson()).toList(),
       'lastMessage': lastMessage?.toJson(),
       'updatedAt': updatedAt?.toIso8601String(),
@@ -114,7 +118,7 @@ class ChatModel {
     String? id,
     String? name,
     bool? isGroup,
-    String? joinCode,
+    String? profilePicture,
     List<User>? members,
     LastMessage? lastMessage,
     DateTime? updatedAt,
@@ -127,7 +131,7 @@ class ChatModel {
       id: id ?? this.id,
       name: name ?? this.name,
       isGroup: isGroup ?? this.isGroup,
-      joinCode: joinCode ?? this.joinCode,
+      profilePicture: profilePicture ?? this.profilePicture,
       members: members ?? this.members,
       lastMessage: lastMessage ?? this.lastMessage,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -175,7 +179,7 @@ class LastMessage {
       text: (json['text'] ?? '').toString(),
       // Handle if sender is a Map (populated) or a String (ID)
       sender: json['sender'] is Map
-          ? (json['sender']['username']?.toString() ?? 'Unknown')
+          ? (json['sender']['displayName']?.toString() ?? json['sender']['username']?.toString() ?? 'Unknown') // ✨ Priorizar displayName
           : (json['sender']?.toString() ?? 'Unknown'),
       status: (json['status'] ?? 'sent').toString(),
       createdAt: json['createdAt'] != null

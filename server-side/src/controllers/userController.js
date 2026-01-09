@@ -90,7 +90,7 @@ export const verifyEmail = async (req, res) => {
         <p>You can now login to your account.</p>
       </body></html>
     `);
-  } catch (err) {
+  } catch (err) { 
     res.status(500).send('Server error');
   }
 };
@@ -132,6 +132,8 @@ export const loginUser = async (req, res) => {
         id: user._id,
         username: user.username,
         email: user.email,
+        displayName: user.displayName,
+        profilePicture: user.profilePicture,
       },
     });
   } catch (err) {
@@ -203,6 +205,7 @@ export const searchUserByExactUsername = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
 export const resendVerificationEmail = async (req, res) => {
   try {
     const { email } = req.body;
@@ -234,6 +237,26 @@ export const resendVerificationEmail = async (req, res) => {
     res.status(200).json({
       message: "Verification email sent again",
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+export const updateProfile = async (req, res) => {
+  try {
+    const { userId, displayName, profilePicture } = req.body;
+    const updatedUser = await User.findByIdAndUpdate(
+      userId,
+      { displayName, profilePicture },
+      { new: true }
+    ).select('-password');
+
+    const io = req.app.get('io'); 
+    if (io) {
+      io.emit('user_profile_updated', updatedUser);
+    }
+
+    res.json(updatedUser);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

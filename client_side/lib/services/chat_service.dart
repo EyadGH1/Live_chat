@@ -1,25 +1,32 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:namer_app/models/contact.dart';
 import 'package:namer_app/models/message.dart';
+import 'package:namer_app/services/contact_provider.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:http/http.dart' as http;
 import '../api_config.dart';
 import 'auth_service.dart';
 import '../models/chat.dart';
+import '../models/user.dart';
 import 'dart:async';
-import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:image_picker/image_picker.dart';
+import 'package:http_parser/http_parser.dart';
 
 class ChatService extends ChangeNotifier {
   IO.Socket? socket;
   final AuthService _authService = AuthService();
+  final ContactProvider contactProvider;
 
   List<ChatModel> chats = [];
   List<MessageModel> messages = [];
+
   String? userId;
   String? userName;
   String? activeChatId;
+  String? userProfilePic;
 
-  // Track state for UI
   Map<String, Map<String, String>> typingUsers = {};
   Map<String, bool> userPresence = {};
   String otherUserTyping = "";
@@ -32,11 +39,16 @@ class ChatService extends ChangeNotifier {
 
   int get typingCount => typingUsers.length;
 
+  ChatService(this.contactProvider);
+
   Future<void> init() async {
     final user = await _authService.getUser();
     if (user != null) {
       userId = user.id;
-      userName = user.username;
+      userName = (user.displayName != null && user.displayName!.isNotEmpty)
+          ? user.displayName
+          : user.username;
+      userProfilePic = user.profilePicture;
     }
 
     socket = IO.io(
@@ -49,7 +61,16 @@ class ChatService extends ChangeNotifier {
 
     socket!.onConnect((_) => print('Connected to Socket Server'));
 
-    // --- Socket Listeners ---
+    socket!.on('chat_status', (data) {
+      final String chatId = data['chatId'];
+      final bool isDisabled = data['isMessagingDisabled'];
+
+      final chatIndex = chats.indexWhere((c) => c.id == chatId);
+      if (chatIndex != -1) {
+        chats[chatIndex].isMessagingDisabled = isDisabled;
+        notifyListeners();
+      }
+    });
 
     socket!.on('receive_message', (data) {
       final newMessage = MessageModel.fromJson(data);
@@ -63,7 +84,38 @@ class ChatService extends ChangeNotifier {
       }
     });
 
-    socket!.on('receive_message_global', (data) {
+    socket?.on('members_added', (data) {
+      final String chatId = data['chatId'];
+      final List rawMembers = data['newMembers'];
+
+      final index = chats.indexWhere((c) => c.id == chatId);
+      if (index != -1) {
+        final List<User> newUsers =
+            rawMembers.map((m) => User.fromJson(m)).toList();
+
+        for (var user in newUsers) {
+          if (!chats[index].members.any((m) => m.id == user.id)) {
+            chats[index].members.add(user);
+          }
+        }
+        notifyListeners();
+      }
+    });
+
+    socket?.on('member_left', (data) {
+      final String chatId = data['chatId'];
+      final String leftUserId = data['userId'];
+
+      final index = chats.indexWhere((c) => c.id == chatId);
+
+      if (index != -1) {
+        chats[index].members.removeWhere((m) => m.id == leftUserId);
+
+        notifyListeners();
+      }
+    });
+
+    socket!.on('receive_message_global', (data) async {
       final String incomingChatId = data['chatId'];
       final index = chats.indexWhere((c) => c.id == incomingChatId);
 
@@ -80,10 +132,26 @@ class ChatService extends ChangeNotifier {
           chats[index].unreadCount += 1;
         }
 
-        // Move updated chat to top
         final chatToMove = chats.removeAt(index);
         chats.insert(0, chatToMove);
         notifyListeners();
+      } else {
+        final newChat = await fetchSingleChat(incomingChatId);
+
+        if (newChat != null) {
+          newChat.lastMessage = LastMessage(
+            id: data['_id'],
+            text: data['text'],
+            sender: data['sender'],
+            status: data['status'] ?? 'sent',
+            createdAt: DateTime.parse(data['createdAt']),
+          );
+
+          newChat.unreadCount = 1;
+
+          chats.insert(0, newChat);
+          notifyListeners();
+        }
       }
     });
 
@@ -91,49 +159,41 @@ class ChatService extends ChangeNotifier {
       final String typingId = data['senderId'] ?? "";
       final String typingName = data['sender'] ?? "User";
       final String draft = data['draft'] ?? "";
+      final String profilePicture = data['profilePicture'];
 
-      // Update specific user tracking
       if (typingId.isNotEmpty && typingId != userId) {
         if (draft.isEmpty) {
           typingUsers.remove(typingId);
         } else {
-          typingUsers[typingId] = {'name': typingName, 'draft': draft};
+          typingUsers[typingId] = {
+            'name': typingName,
+            'draft': draft,
+            'profilePicture': profilePicture
+          };
         }
       }
 
-      // Update general typing state for active chat
       otherUserTyping = typingName;
       otherUserDraft = draft;
-
       notifyListeners();
     });
 
-    socket!.on('initial_typing_state', (data) {
-      if (data is Map) {
-        data.forEach((userIdKey, typingData) {
-          if (userIdKey != userId && typingData is Map) {
-            typingUsers[userIdKey.toString()] = {
-              'name': typingData['sender']?.toString() ?? 'User',
-              'draft': typingData['draft']?.toString() ?? '',
-            };
+    socket!.on('user_profile_updated', (data) {
+      final updatedUser = User.fromJson(data);
+
+      for (var chat in chats) {
+        for (int i = 0; i < chat.members.length; i++) {
+          if (chat.members[i].id == updatedUser.id) {
+            chat.members[i] = updatedUser;
           }
-        });
-        notifyListeners();
+        }
       }
+      notifyListeners();
     });
 
     socket!.on('user_status_update', (data) {
       userPresence[data['userId']] = data['isOnline'];
       notifyListeners();
-    });
-
-    socket!.on('room_presence', (data) {
-      if (data is Map) {
-        data.forEach((uId, isOnline) {
-          userPresence[uId.toString()] = isOnline;
-        });
-        notifyListeners();
-      }
     });
 
     socket!.on('user_typing_global', (data) {
@@ -146,14 +206,12 @@ class ChatService extends ChangeNotifier {
 
     socket!.on('messages_seen_update', (data) {
       final String incomingChatId = data['chatId'];
-
       if (incomingChatId == activeChatId) {
         for (var msg in messages) {
           msg.status = 'seen';
         }
         messages = List.from(messages);
       }
-
       final chatIndex = chats.indexWhere((c) => c.id == incomingChatId);
       if (chatIndex != -1 && chats[chatIndex].lastMessage != null) {
         chats[chatIndex].lastMessage =
@@ -167,9 +225,57 @@ class ChatService extends ChangeNotifier {
       messages = List.from(messages);
       notifyListeners();
     });
+
+    socket!.on('room_presence', (data) {
+      (data as Map).forEach((key, value) {
+        userPresence[key] = value as bool;
+      });
+      notifyListeners();
+    });
+
+    //contact logic listeners
+    socket?.on('contact:request_received', (data) {
+      print('socket event triggered: contact:request_received');
+      final newRequest = ContactModel.fromJson(data);
+      contactProvider.addPendingRequest(newRequest);
+    });
+
+    socket?.on('contact:request_accepted', (data) {
+      print('socket event triggered: contact:request_accepted');
+      final newContact = ContactModel.fromJson(data);
+      contactProvider.addAcceptedContact(newContact);
+    });
   }
 
-  // Chat Management
+  Future<User?> updateProfile(
+      {String? displayName, String? profilePicture}) async {
+    try {
+      final response = await http.put(
+        Uri.parse('${ApiConfig.baseUrl}/users/update-profile'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'userId': userId,
+          'displayName': displayName,
+          'profilePicture': profilePicture,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final updatedUserData = jsonDecode(response.body);
+        final updatedUser = User.fromJson(updatedUserData);
+
+        userName = updatedUser.displayName ?? updatedUser.username;
+        await _authService.saveUser(updatedUser);
+
+        notifyListeners();
+        return updatedUser;
+      }
+      return null;
+    } catch (e) {
+      print("Error updating profile: $e");
+      return null;
+    }
+  }
 
   void setInitialChats(List<ChatModel> initialChats) {
     chats = initialChats;
@@ -181,12 +287,14 @@ class ChatService extends ChangeNotifier {
     messages.clear();
     typingUsers.clear();
     hasMore = true;
-    socket?.emit('join_room', chatId);
 
     final index = chats.indexWhere((c) => c.id == chatId);
     if (index != -1) {
       chats[index].unreadCount = 0;
+      // chats[index].isMessagingDisabled = false;
     }
+
+    socket?.emit('join_room', chatId);
     notifyListeners();
   }
 
@@ -194,7 +302,10 @@ class ChatService extends ChangeNotifier {
     activeChatId = null;
     messages.clear();
     typingUsers.clear();
-    notifyListeners();
+
+    Future.microtask(() {
+      notifyListeners();
+    });
   }
 
   Future<void> updateChatStatus(
@@ -209,12 +320,13 @@ class ChatService extends ChangeNotifier {
       if (response.statusCode == 200) {
         final index = chats.indexWhere((c) => c.id == chatId);
         if (index != -1) {
-          if (data.containsKey('isFavorite'))
+          if (data.containsKey('isFavorite')) {
             chats[index].isFavorite = data['isFavorite'];
-          if (data.containsKey('isArchived'))
+          }
+          if (data.containsKey('isArchived')) {
             chats[index].isArchived = data['isArchived'];
+          }
 
-          // Re-sort chats: Favorites first, then by date
           chats.sort((a, b) {
             if (a.isFavorite && !b.isFavorite) return -1;
             if (!a.isFavorite && b.isFavorite) return 1;
@@ -245,8 +357,6 @@ class ChatService extends ChangeNotifier {
       print("Error deleting chat: $e");
     }
   }
-
-  // Message Actions
 
   Future<void> fetchMessages(String chatId, {bool isLoadMore = false}) async {
     if (isLoading || (!hasMore && isLoadMore)) return;
@@ -283,21 +393,41 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  Future<String?> uploadImage(File imageFile) async {
+  Future<String?> uploadImage(XFile? imageFile) async {
+    if (imageFile == null) return null;
+
     try {
       final url = Uri.parse('${ApiConfig.baseUrl}/messages/upload');
-      final request = http.MultipartRequest('POST', url)
-        ..files.add(await http.MultipartFile.fromPath('image', imageFile.path));
+      final request = http.MultipartRequest('POST', url);
+
+      if (kIsWeb) {
+        // 1. Read bytes for Chrome compatibility
+        final bytes = await imageFile.readAsBytes();
+
+        // 2. Add filename and MediaType so Multer populates 'req.file'
+        request.files.add(http.MultipartFile.fromBytes(
+          'image', // MUST match your server's upload.single('image')
+          bytes,
+          filename: imageFile.name,
+          contentType: MediaType('image', 'jpeg'),
+        ));
+      } else {
+        // 3. Keep path-based version for teammates on mobile
+        request.files.add(await http.MultipartFile.fromPath(
+          'image',
+          imageFile.path,
+        ));
+      }
 
       final response = await request.send();
       if (response.statusCode == 200) {
         final responseData = await response.stream.bytesToString();
         final data = jsonDecode(responseData);
-        return data['imageUrl'];
+        return data['imageUrl']; // This URL goes to Cloudinary
       }
       return null;
     } catch (e) {
-      print("Error uploading image: $e");
+      print("Upload error: $e");
       return null;
     }
   }
@@ -333,6 +463,7 @@ class ChatService extends ChangeNotifier {
         'room': chatId,
         'sender': userName,
         'senderId': userId,
+        'profilePicture': userProfilePic,
         'draft': text,
       });
     });
@@ -344,64 +475,36 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  // --- Auth Actions ---
-
-  Future<void> forgotPassword(String email) async {
-    final response = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/users/forgot-password'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'email': email}),
-    );
-    if (response.statusCode != 200)
-      throw Exception('Failed to send reset email');
-  }
-
-  Future<void> resetPassword(String token, String password) async {
-    final response = await http.post(
-      Uri.parse('${ApiConfig.baseUrl}/users/reset-password/$token'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'password': password}),
-    );
-    if (response.statusCode != 200) throw Exception('Failed to reset password');
-  }
-
-  // Create Group Chat
   Future<String?> createGroup(String name, List<String> memberIds) async {
     try {
       final user = await _authService.getUser();
       if (user == null) return null;
-
-      // Include the current user in the group
       final allMembers = [...memberIds, user.id];
 
       final response = await http.post(
         Uri.parse('${ApiConfig.baseUrl}/chats'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'name': name,
-          'members': allMembers,
-          'isGroup': true,
-        }),
+        body:
+            jsonEncode({'name': name, 'members': allMembers, 'isGroup': true}),
       );
 
       if (response.statusCode == 201) {
         final data = jsonDecode(response.body);
-        final chatId = data['_id'];
+        final String chatId = data['_id'];
 
         final newChat = ChatModel.fromJson({
           '_id': chatId,
           'name': name,
           'isGroup': true,
           'members': [
-            user.toJson(), // Convert current user to JSON
+            user.toJson(),
           ],
           'isFavorite': false,
           'isArchived': false,
         }, currentUserId: user.id);
 
-        // Add to the top of the chats list
         chats.insert(0, newChat);
-        notifyListeners(); // update all listeners
+        notifyListeners();
 
         return chatId;
       }
@@ -412,7 +515,6 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  // add chat memeber
   Future<bool> addMembersToGroup(String chatId, List<String> newUserIds) async {
     try {
       final response = await http.post(
@@ -420,8 +522,21 @@ class ChatService extends ChangeNotifier {
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'newMemberIds': newUserIds}),
       );
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data = jsonDecode(response.body);
 
-      return response.statusCode == 200;
+        final updatedChat = ChatModel.fromJson(data['chat']);
+
+        final index = chats.indexWhere((c) => c.id == chatId);
+
+        if (index != -1) {
+          chats[index] = updatedChat;
+
+          notifyListeners();
+        }
+        return true;
+      }
+      return false;
     } catch (e) {
       print("Error adding members: $e");
       return false;
@@ -437,17 +552,10 @@ class ChatService extends ChangeNotifier {
       );
 
       if (response.statusCode == 200) {
-        // Remove chat from local list
         chats.removeWhere((c) => c.id == chatId);
-
-        // Leave the socket room
-        socket?.emit('leave_room', chatId);
-
-        // Clear active chat if this was it
         if (activeChatId == chatId) {
           leaveChat();
         }
-
         notifyListeners();
         return true;
       }
@@ -455,6 +563,60 @@ class ChatService extends ChangeNotifier {
     } catch (e) {
       print("Error leaving group: $e");
       return false;
+    }
+  }
+
+  Future<ChatModel?> updateGroupInfo(String chatId,
+      {String? name, String? profilePicture}) async {
+    try {
+      final response = await http.patch(
+        Uri.parse('${ApiConfig.baseUrl}/chats/$chatId'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'name': name,
+          'profilePicture': profilePicture,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final index = chats.indexWhere((c) => c.id == chatId);
+        if (index != -1) {
+          chats[index] = ChatModel.fromJson(data, currentUserId: userId);
+          notifyListeners();
+          return chats[index];
+        }
+      }
+      return null;
+    } catch (e) {
+      print("Error updating group info: $e");
+      return null;
+    }
+  }
+
+  Future<ChatModel?> fetchSingleChat(String chatId) async {
+    try {
+      final user = await _authService.getUser();
+      if (user == null) {
+        throw Exception("User session not found");
+      }
+      final userId = user.id;
+
+      final url = Uri.parse(
+          '${ApiConfig.baseUrl}/chats/single-chat/$chatId/user/$userId');
+
+      final response = await http.get(url);
+
+      if (response.statusCode == 200) {
+        final chatJson = jsonDecode(response.body);
+        return ChatModel.fromJson(chatJson, currentUserId: userId);
+      } else {
+        print('Failed to fetch chat: ${response.statusCode}');
+        return null;
+      }
+    } catch (e) {
+      print('Error fetching single chat: $e');
+      return null;
     }
   }
 }

@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:namer_app/helpers/action_button.dart';
 import 'package:namer_app/helpers/search_bar.dart';
-import 'package:namer_app/helpers/filter_helper.dart';
 import 'package:namer_app/helpers/home_widgets.dart';
 import 'package:namer_app/models/chat.dart';
 import 'package:namer_app/services/homepage_service.dart';
@@ -52,9 +51,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _showChatOptions(BuildContext context, ChatModel chat) {
     final chatService = context.read<ChatService>();
+
+    final bool isGroup = chat.isGroup;
+    final String actionText = isGroup ? 'Leave Group' : 'Delete Chat';
+    final IconData actionIcon =
+        isGroup ? Icons.exit_to_app : Icons.delete_outline;
+
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppDarkBackground,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) => SafeArea(
@@ -66,7 +71,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   chat.isFavorite ? Icons.push_pin : Icons.push_pin_outlined,
                   color: Colors.tealAccent),
               title: Text(chat.isFavorite ? 'Unpin Chat' : 'Pin Chat',
-                  style: const TextStyle(color: Colors.white)),
+                  style: TextStyle(
+                      color: Theme.of(context).textTheme.bodyLarge?.color)),
               onTap: () {
                 chatService.updateChatStatus(
                     chat.id, {'isFavorite': !chat.isFavorite});
@@ -77,8 +83,12 @@ class _HomeScreenState extends State<HomeScreen> {
               leading: Icon(
                   chat.isArchived ? Icons.unarchive : Icons.archive_outlined,
                   color: Colors.blue),
-              title: Text(chat.isArchived ? 'Unarchive Chat' : 'Archive Chat',
-                  style: const TextStyle(color: Colors.white)),
+              title: Text(
+                chat.isArchived ? 'Unarchive Chat' : 'Archive Chat',
+                style: TextStyle(
+                  color: Theme.of(context).textTheme.bodyLarge?.color,
+                ),
+              ),
               onTap: () {
                 chatService.updateChatStatus(
                     chat.id, {'isArchived': !chat.isArchived});
@@ -86,12 +96,12 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: AppErrorColor),
-              title: const Text('Delete Chat',
-                  style: TextStyle(color: AppErrorColor)),
+              leading: Icon(actionIcon, color: AppErrorColor),
+              title: Text(actionText,
+                  style: const TextStyle(color: AppErrorColor)),
               onTap: () {
-                Navigator.pop(context);
-                _confirmDelete(context, chat);
+                Navigator.pop(context); // Close bottom sheet
+                _confirmAction(context, chat); // Show confirmation dialog
               },
             ),
           ],
@@ -100,25 +110,52 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _confirmDelete(BuildContext context, ChatModel chat) {
+  void _confirmAction(BuildContext context, ChatModel chat) {
+    final bool isGroup = chat.isGroup;
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppDarkBackground,
-        title: const Text("Delete Chat", style: TextStyle(color: Colors.white)),
-        content: Text("Delete conversation with ${chat.name}?",
-            style: const TextStyle(color: Colors.white70)),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        title: Text(
+          isGroup ? "Leave Group" : "Delete Chat",
+          style:
+              TextStyle(color: Theme.of(context).textTheme.titleLarge?.color),
+        ),
+        content: Text(
+          isGroup
+              ? "Are you sure you want to leave '${chat.name}'? this action also removes the group from your chats."
+              : "Delete conversation with ${chat.name}? This action cannot be undone.",
+          style: TextStyle(
+            color:
+                Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7),
+          ),
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Cancel")),
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Cancel"),
+          ),
           TextButton(
-              onPressed: () {
-                context.read<ChatService>().deleteChat(chat.id);
-                Navigator.pop(context);
-              },
-              child:
-                  const Text("Delete", style: TextStyle(color: AppErrorColor))),
+            onPressed: () async {
+              final chatService = context.read<ChatService>();
+
+              if (isGroup) {
+                await chatService.leaveGroup(chat.id);
+              } else {
+                await chatService.deleteChat(chat.id);
+              }
+
+              if (context.mounted) {
+                Navigator.pop(context); // Close dialog
+              }
+            },
+            child: Text(
+              isGroup ? "Leave" : "Delete",
+              style: const TextStyle(
+                  color: AppErrorColor, fontWeight: FontWeight.bold),
+            ),
+          ),
         ],
       ),
     );
@@ -174,7 +211,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final displayChats = _getSortedChats(activeChats);
 
     return Scaffold(
-      backgroundColor: AppDarkBackground,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20.0),
@@ -196,7 +232,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 hintText: 'Search chats...',
               ),
               const SizedBox(height: 30),
-              SectionHeader(title: 'Chats'),
+              const SectionHeader(title: 'Chats'),
               const SizedBox(height: 20),
               Expanded(
                 child: _isLoading
@@ -244,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 'isArchived': !chat.isArchived
                                               }),
                                               onDelete: () =>
-                                                  _confirmDelete(context, chat),
+                                                  _confirmAction(context, chat),
                                               onMore: () => _showChatOptions(
                                                   context, chat),
                                             ),
@@ -281,8 +317,10 @@ class _HomeScreenState extends State<HomeScreen> {
               style: const TextStyle(
                   color: AppPrimaryColor, fontWeight: FontWeight.bold)),
         ),
-        onTap: () => Navigator.push(context,
-            MaterialPageRoute(builder: (context) => ArchivedChatsScreen())),
+        onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+                builder: (context) => const ArchivedChatsScreen())),
       ),
     );
   }

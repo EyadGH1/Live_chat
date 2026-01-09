@@ -1,9 +1,12 @@
+// lib/screens/contacts_screen.dart
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../helpers/InputField.dart';
+import 'package:namer_app/services/contact_provider.dart';
+import 'package:provider/provider.dart';
+import '../helpers/Input_field.dart';
 import '../helpers/action_button.dart';
-import '../helpers/filter_helper.dart';
 import '../helpers/search_bar.dart';
 import '../helpers/contact_tile.dart';
 import '../models/contact.dart';
@@ -22,89 +25,31 @@ class _ContactsScreenState extends State<ContactsScreen> {
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _usernameController = TextEditingController();
 
-  List<ContactModel> _contacts = [];
-  List<ContactModel> _filteredContacts = [];
-  int _pendingCount = 0;
-  bool _isLoading = true;
+  String _searchQuery = "";
   bool _isSendingRequest = false;
-  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
-    _loadInitialData();
-    // Auto-refresh pending count and contacts every 10 seconds
-    _refreshTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
-      _loadPendingCount();
-      _silentReloadContacts();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ContactProvider>().init();
     });
   }
 
   @override
   void dispose() {
-    _refreshTimer?.cancel();
     _searchController.dispose();
     _usernameController.dispose();
     super.dispose();
   }
 
-  // Logic Methods
-
-  Future<void> _loadInitialData() async {
-    await Future.wait([_loadContacts(), _loadPendingCount()]);
-  }
-
-  Future<void> _loadContacts() async {
-    if (!mounted) return;
-    setState(() => _isLoading = true);
-    try {
-      final contacts = await _contactService.getContacts();
-      if (mounted) {
-        setState(() {
-          _contacts = contacts;
-          _filteredContacts = contacts;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        _showSnackBar('Failed to load contacts', isError: true);
-      }
-    }
-  }
-
-  Future<void> _silentReloadContacts() async {
-    try {
-      final contacts = await _contactService.getContacts();
-      if (mounted && _contacts.length != contacts.length) {
-        setState(() {
-          _contacts = contacts;
-          _onSearchChanged(_searchController.text);
-        });
-      }
-    } catch (e) {
-      debugPrint("Silent reload failed: $e");
-    }
-  }
-
-  Future<void> _loadPendingCount() async {
-    try {
-      final requests = await _contactService.getContactRequests();
-      if (mounted && _pendingCount != requests.length) {
-        setState(() => _pendingCount = requests.length);
-      }
-    } catch (e) {/* Fail silently */}
-  }
-
-  void _onSearchChanged(String query) {
-    setState(() {
-      _filteredContacts = filterItems<ContactModel>(
-        _contacts,
-        query,
-        (contact) => contact.contact.username,
-      );
-    });
+  List<ContactModel> _getFilteredContacts(List<ContactModel> contacts) {
+    if (_searchQuery.isEmpty) return contacts;
+    return contacts
+        .where((c) => c.contact.username
+            .toLowerCase()
+            .contains(_searchQuery.toLowerCase()))
+        .toList();
   }
 
   Future<void> _sendContactRequest() async {
@@ -141,6 +86,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -150,23 +98,17 @@ class _ContactsScreenState extends State<ContactsScreen> {
     );
   }
 
-  // --- UI Builders ---
-
-  Widget _buildHeader() {
+  Widget _buildHeader(ContactProvider provider) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         const Text(
           'Contacts',
-          style: TextStyle(
-              color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
         ),
-        if (_pendingCount > 0)
+        if (provider.pendingCount > 0)
           GestureDetector(
-            onTap: () async {
-              await context.push('/contacts/requests');
-              _loadInitialData();
-            },
+            onTap: () => context.push('/contacts/requests'),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
@@ -177,7 +119,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                 children: [
                   const Icon(Icons.person_add, color: Colors.white, size: 18),
                   const SizedBox(width: 8),
-                  Text('$_pendingCount Requests',
+                  Text('${provider.pendingCount} Requests',
                       style: const TextStyle(
                           color: Colors.white, fontWeight: FontWeight.bold)),
                 ],
@@ -192,15 +134,23 @@ class _ContactsScreenState extends State<ContactsScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.08),
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Add Contact',
-              style:
-                  TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+          Text('Add Contact',
+              style: TextStyle(
+                  color: Theme.of(context).textTheme.titleMedium?.color,
+                  fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -208,7 +158,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
                 child: InputField(
                   hintText: 'Enter username',
                   controller: _usernameController,
-                  fillColor: AppDarkBackground,
                   icon: Icons.person_search,
                   onSubmitted: _sendContactRequest,
                 ),
@@ -228,23 +177,30 @@ class _ContactsScreenState extends State<ContactsScreen> {
     );
   }
 
-  Widget _buildListHeader() {
+  Widget _buildListHeader(int count) {
     return Row(
       children: [
-        const Text('All Contacts',
+        Text('All Contacts',
             style: TextStyle(
-                color: Colors.white70,
+                color: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.color
+                    ?.withOpacity(0.7),
                 fontSize: 14,
                 fontWeight: FontWeight.w600)),
         const SizedBox(width: 8),
-        Text('— ${_filteredContacts.length}',
-            style:
-                TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 14)),
+        Text('— $count',
+            style: TextStyle(
+                color: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.color
+                    ?.withOpacity(0.4),
+                fontSize: 14)),
       ],
     );
   }
-
-  // Modal & Dialogs
 
   void _showContactOptions(BuildContext context, ContactModel contact) {
     showModalBottomSheet(
@@ -261,7 +217,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   color: Colors.yellow),
               title: Text(
                   contact.isFavorite ? 'Remove Favorite' : 'Mark Favorite',
-                  style: const TextStyle(color: Colors.white)),
+                  style: TextStyle(
+                      color: Theme.of(context).textTheme.bodyLarge?.color)),
               onTap: () {
                 Navigator.pop(context);
                 _handleToggleFavorite(contact);
@@ -283,29 +240,35 @@ class _ContactsScreenState extends State<ContactsScreen> {
   }
 
   void _confirmDelete(BuildContext context, ContactModel contact) {
+
+    final contactProvider = context.read<ContactProvider>();
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        title:
-            const Text("Delete Contact", style: TextStyle(color: Colors.white)),
-        content: Text("Remove ${contact.contact.username} from contacts?",
-            style: const TextStyle(color: Colors.white70)),
+        title: const Text("Delete Contact"),
+        content: Text("Remove ${contact.contact.username} from contacts?"),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Cancel")),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text("Cancel"),
+          ),
           TextButton(
             onPressed: () async {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               try {
-                await _contactService.deleteContact(contact.contact.id);
-                _loadContacts();
+                await contactProvider.deleteContact(contact.contact.id);
+
+                if (!mounted) return;
+                _showSnackBar('Contact removed');
               } catch (e) {
+                if (!mounted) return;
                 _showSnackBar('Delete failed', isError: true);
+                debugPrint('Delete error: $e');
               }
             },
-            child: const Text("Delete", style: TextStyle(color: AppErrorColor)),
+            child: const Text("Delete", style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -314,18 +277,59 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
   Future<void> _handleToggleFavorite(ContactModel contact) async {
     try {
-      await _contactService
-          .updateContactStatus(contact.id, {'isFavorite': !contact.isFavorite});
-      _loadContacts();
+      // Action happens in the Provider
+      await context.read<ContactProvider>().toggleFavorite(contact);
     } catch (e) {
       _showSnackBar('Update failed', isError: true);
     }
   }
 
+  Widget _buildEmptyState() {
+    final isSearching = _searchController.text.isNotEmpty;
+
+    return Center(
+      child: SingleChildScrollView(
+        // Prevents overflow on small screens
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // 1. Visual Element
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: AppPrimaryColor.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                isSearching ? Icons.search_off : Icons.person_search_rounded,
+                size: 64,
+                color: AppPrimaryColor.withOpacity(0.5),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            Text(
+              isSearching ? 'No results found' : 'No contacts yet',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).textTheme.titleLarge?.color,
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final contactProvider = context.watch<ContactProvider>();
+    final filteredContacts = _getFilteredContacts(contactProvider.contacts);
+
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20.0),
@@ -333,41 +337,46 @@ class _ContactsScreenState extends State<ContactsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 20),
-              _buildHeader(),
+              _buildHeader(contactProvider),
               const SizedBox(height: 20),
               _buildAddContactSection(),
               const SizedBox(height: 20),
               CustomSearchBar(
                 controller: _searchController,
-                onChanged: _onSearchChanged,
+                onChanged: (value) => setState(() => _searchQuery = value),
                 hintText: 'Search contacts...',
               ),
               const SizedBox(height: 20),
-              _buildListHeader(),
+              _buildListHeader(filteredContacts.length),
               const SizedBox(height: 12),
               Expanded(
                 child: RefreshIndicator(
-                  onRefresh: _loadInitialData,
+                  onRefresh: () =>
+                      contactProvider.init(), // Refresh the provider
                   color: AppPrimaryColor,
-                  child: _isLoading
-                      ? const Center(
-                          child:
-                              CircularProgressIndicator(color: AppPrimaryColor))
-                      : ListView.builder(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          itemCount: _filteredContacts.length,
-                          itemBuilder: (context, index) {
-                            final contact = _filteredContacts[index];
-                            return ContactTile(
-                              contact: contact,
-                              onChat: () => _startChatWithContact(contact),
-                              onToggleFavorite: () => _handleToggleFavorite(contact),
-                              onDelete: () => _confirmDelete(context, contact),
-                              onMore: () => _showContactOptions(context, contact),
-                              onLongPress: () => _showContactOptions(context, contact), // AGREGAR ESTA LÍNEA
-                            );
-                          },
-                        ),
+                  child: contactProvider.isLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : filteredContacts.isEmpty
+                          ? _buildEmptyState()
+                          : ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              itemCount: filteredContacts.length,
+                              itemBuilder: (context, index) {
+                                final contact = filteredContacts[index];
+                                return ContactTile(
+                                  contact: contact,
+                                  onChat: () => _startChatWithContact(contact),
+                                  onToggleFavorite: () =>
+                                      _handleToggleFavorite(contact),
+                                  onDelete: () =>
+                                      _confirmDelete(context, contact),
+                                  onMore: () =>
+                                      _showContactOptions(context, contact),
+                                  onLongPress: () =>
+                                      _showContactOptions(context, contact),
+                                );
+                              },
+                            ),
                 ),
               ),
             ],

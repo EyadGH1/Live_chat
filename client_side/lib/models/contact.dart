@@ -22,14 +22,18 @@ class ContactModel {
   });
 
   factory ContactModel.fromJson(Map<String, dynamic> json) {
+    var userData = json['contactId'] ?? json['contact'] ?? json['requester'];
+
     return ContactModel(
       id: json['_id']?.toString() ?? '',
       userId: json['userId']?.toString() ?? '',
-      contact: User.fromJson(
-        json['contactId'] is Map<String, dynamic>
-            ? json['contactId']
-            : {'_id': json['contactId'], 'username': 'Unknown', 'email': ''}
-      ),
+      contact: User.fromJson(userData is Map<String, dynamic>
+          ? userData
+          : {
+              '_id': userData?.toString() ?? '',
+              'username': 'Loading...',
+              'email': ''
+            }),
       status: json['status']?.toString() ?? 'pending',
       requesterId: json['requester']?.toString() ?? '',
       isFavorite: json['isFavorite'] ?? false,

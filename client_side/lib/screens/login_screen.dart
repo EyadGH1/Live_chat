@@ -7,7 +7,7 @@ import 'package:namer_app/models/user.dart';
 import 'package:namer_app/services/auth_service.dart';
 import 'package:namer_app/theme/app_colors.dart';
 import 'package:namer_app/helpers/logo.dart';
-import 'package:namer_app/helpers/InputField.dart';
+import 'package:namer_app/helpers/Input_field.dart';
 import 'package:namer_app/helpers/action_button.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -85,7 +85,6 @@ class LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppDarkBackground,
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 30.0, vertical: 60.0),
         child: Column(
@@ -115,10 +114,10 @@ class LoginScreenState extends State<LoginScreen> {
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: () => context.go('/forgot-password'),
-                child: const Text(
+                child: Text(
                   'I forgot my password',
                   style: TextStyle(
-                    color: Colors.white70,
+                    color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
                     fontSize: 14,
                     decoration:
                         TextDecoration.underline, // Added teammate's underline
@@ -129,23 +128,22 @@ class LoginScreenState extends State<LoginScreen> {
 
             const SizedBox(height: 40),
 
-            // Using GoRouter
-            ActionButton(
-              text: 'Sign up',
-              icon: Icons.person_add,
-              color: const Color.fromARGB(255, 78, 24, 129),
-              isSecondary: true,
-              onPressed: () => context.push('/signup'),
-            ),
-
-            const SizedBox(height: 20),
-
             ActionButton(
               text: 'Login',
               icon: Icons.vpn_key_outlined,
               color: AppPrimaryColor,
               onPressed: _handleLogin,
               isLoading: _isLoading,
+            ),
+
+            const SizedBox(height: 20),
+
+            ActionButton(
+              text: 'Sign up',
+              icon: Icons.person_add,
+              color: const Color.fromARGB(255, 78, 24, 129),
+              isSecondary: true,
+              onPressed: () => context.push('/signup'),
             ),
           ],
         ),

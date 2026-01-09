@@ -19,14 +19,21 @@ const UserSchema = new mongoose.Schema(
       type: String, 
       required: true 
     },
-    // PRESERVED: Your core chat functionality
+
+    displayName: { 
+      type: String, trim: true 
+    },
+    profilePicture: { 
+      type: String, default: "" 
+    },
+
     chats: [
       {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Chat',
       },
     ],
-    // INTEGRATED: Email Verification fields
+
     isVerified: { 
       type: Boolean, 
       default: false 
@@ -34,7 +41,7 @@ const UserSchema = new mongoose.Schema(
     verificationToken: { 
       type: String 
     },
-    // INTEGRATED: Password Reset fields from teammate
+
     resetPasswordToken: {
       type: String,
     },
@@ -45,7 +52,7 @@ const UserSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// PRESERVED: Performance index for chat lookups
+
 UserSchema.index({ chats: 1 });
 
 export const User = mongoose.model('User', UserSchema);

@@ -65,7 +65,6 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF1A1A1A), // Matches your app's dark theme
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(20.0),

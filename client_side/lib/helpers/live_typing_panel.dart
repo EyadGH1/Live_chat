@@ -88,6 +88,7 @@ class _LiveTypingPanelState extends State<LiveTypingPanel> {
               itemBuilder: (context, index) {
                 String uid = widget.typingUsers.keys.elementAt(index);
                 String name = widget.typingUsers[uid]!['name']!;
+                String? profilePic = widget.typingUsers[uid]!['profilePicture'];
                 bool isSelected = selectedUserId == uid;
 
                 return GestureDetector(
@@ -121,12 +122,23 @@ class _LiveTypingPanelState extends State<LiveTypingPanel> {
                           child: CircleAvatar(
                             radius: 18,
                             backgroundColor: _getUserColor(uid),
-                            child: Text(
-                              name[0].toUpperCase(),
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold),
-                            ),
+                            // Verification: Ensure the URL isn't just an empty string
+                            backgroundImage: (profilePic != null &&
+                                    profilePic.trim().isNotEmpty)
+                                ? NetworkImage(profilePic)
+                                : null,
+                            child: (profilePic == null ||
+                                    profilePic.trim().isEmpty)
+                                ? Text(
+                                    name.isNotEmpty
+                                        ? name[0].toUpperCase()
+                                        : "?",
+                                    style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold),
+                                  )
+                                : null,
                           ),
                         ),
                       ],
@@ -142,7 +154,7 @@ class _LiveTypingPanelState extends State<LiveTypingPanel> {
             width: double.infinity,
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             padding: const EdgeInsets.all(12),
-            constraints: const BoxConstraints(maxHeight: 85), // Max ~3-4 lines
+            constraints: const BoxConstraints(maxHeight: 85),
             decoration: BoxDecoration(
               color: Colors.purple.withOpacity(0.2),
               borderRadius: BorderRadius.circular(15),
@@ -151,8 +163,8 @@ class _LiveTypingPanelState extends State<LiveTypingPanel> {
               controller: _textScrollController,
               child: Text(
                 currentDraft,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: Theme.of(context).textTheme.bodyLarge?.color,
                   fontSize: 14,
                   height: 1.4,
                 ),

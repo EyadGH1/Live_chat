@@ -4,6 +4,7 @@ import 'package:namer_app/theme/app_colors.dart';
 class MessageBubble extends StatelessWidget {
   final bool isMe;
   final String message;
+  final String? senderName; 
   final String? imageUrl;
   final String time;
   final String status;
@@ -13,6 +14,7 @@ class MessageBubble extends StatelessWidget {
     super.key,
     required this.isMe,
     required this.message,
+    this.senderName, 
     this.imageUrl,
     required this.time,
     required this.status,
@@ -42,6 +44,18 @@ class MessageBubble extends StatelessWidget {
           crossAxisAlignment:
               isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
+            if (!isMe && senderName != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 18, bottom: 2),
+                child: Text(
+                  senderName!,
+                  style: const TextStyle(
+                    color: AppPrimaryColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
             if (imageUrl != null && imageUrl!.isNotEmpty)
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -75,7 +89,12 @@ class MessageBubble extends StatelessWidget {
                 constraints: BoxConstraints(
                     maxWidth: MediaQuery.of(context).size.width * 0.75),
                 decoration: BoxDecoration(
-                  color: isMe ? AppPrimaryColor : Colors.grey[800],
+                  color: isMe 
+                  ? AppPrimaryColor 
+                  : (Theme.of(context).brightness == Brightness.dark 
+                        ? Colors.grey[800]  
+                        : Colors.grey[200]
+                    ), 
                   borderRadius: BorderRadius.only(
                     topLeft: const Radius.circular(16),
                     topRight: const Radius.circular(16),
@@ -85,8 +104,13 @@ class MessageBubble extends StatelessWidget {
                 ),
                 child: Text(
                   message,
-                  style: const TextStyle(
-                      color: Colors.white, fontSize: 15, height: 1.3),
+                  style:  TextStyle(
+                      color: isMe 
+                          ? Colors.white 
+                          : Theme.of(context).textTheme.bodyLarge?.color, 
+                      fontSize: 15, 
+                      height: 1.3
+                    ),
                 ),
               ),
             Padding(

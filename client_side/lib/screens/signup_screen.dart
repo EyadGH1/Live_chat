@@ -1,10 +1,11 @@
+
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:namer_app/api_config.dart';
 import 'package:namer_app/helpers/logo.dart';
-import 'package:namer_app/helpers/InputField.dart';
+import 'package:namer_app/helpers/Input_field.dart';
 import 'package:namer_app/theme/app_colors.dart';
 import 'package:namer_app/helpers/action_button.dart';
 
@@ -102,53 +103,61 @@ class _SignupPageState extends State<SignupPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final textColor = Theme.of(context).textTheme.titleLarge?.color;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF121212),
+      backgroundColor: scaffoldBg, 
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
+        iconTheme: IconThemeData(color: Theme.of(context).appBarTheme.foregroundColor),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            const LiveChatLogo(),
-            const SizedBox(height: 60),
-            const Text(
-              'Create Account',
-              style: TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const LiveChatLogo(),
+              const SizedBox(height: 60),
+              Text(
+                'Create Account',
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                  color: textColor, 
+                ),
               ),
-            ),
-            const SizedBox(height: 40),
-            InputField(
-              hintText: 'Username',
-              icon: Icons.person_outline,
-              controller: _usernameController,
-            ),
-            const SizedBox(height: 16),
-            InputField(
-              hintText: 'Email',
-              icon: Icons.email_outlined,
-              controller: _emailController,
-            ),
-            const SizedBox(height: 16),
-            InputField(
-              hintText: 'Password',
-              icon: Icons.lock_outline,
-              controller: _passwordController,
-              isPassword: true,
-            ),
-            const SizedBox(height: 30),
-            ActionButton(
-              text: 'Sign Up',
-              color: AppPrimaryColor,
-              isLoading: _isLoading,
-              onPressed: _handleSignup,
-            ),
-          ],
+              const SizedBox(height: 40),
+              InputField(
+                hintText: 'Username',
+                icon: Icons.person_outline,
+                controller: _usernameController,
+              ),
+              const SizedBox(height: 16),
+              InputField(
+                hintText: 'Email',
+                icon: Icons.email_outlined,
+                controller: _emailController,
+              ),
+              const SizedBox(height: 16),
+              InputField(
+                hintText: 'Password',
+                icon: Icons.lock_outline,
+                controller: _passwordController,
+                isPassword: true,
+              ),
+              const SizedBox(height: 30),
+              ActionButton(
+                text: 'Sign Up',
+                color: AppPrimaryColor,
+                isLoading: _isLoading,
+                onPressed: _handleSignup,
+              ),
+            ],
+          ),
         ),
       ),
     );

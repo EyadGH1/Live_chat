@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:namer_app/api_config.dart';
 import 'package:namer_app/models/user.dart';
+import 'package:http/http.dart' as http;
 
 class AuthService {
   static const _storage = FlutterSecureStorage(
@@ -12,24 +15,28 @@ class AuthService {
   static const String _keyId = 'user_id';
   static const String _keyUsername = 'username';
   static const String _keyEmail = 'email';
+  static const String _keyDisplayName = 'display_name'; 
+  static const String _keyProfilePic = 'profile_picture'; 
 
-  // Save user data from User model
   Future<void> saveUser(User user) async {
     try {
       await _storage.write(key: _keyId, value: user.id);
       await _storage.write(key: _keyUsername, value: user.username);
       await _storage.write(key: _keyEmail, value: user.email);
+      await _storage.write(key: _keyDisplayName, value: user.displayName ?? "");
+      await _storage.write(key: _keyProfilePic, value: user.profilePicture ?? "");
     } catch (e) {
       print("Error saving user data: $e");
     }
   }
 
-  // Get user as User object
   Future<User?> getUser() async {
     try {
       final id = await _storage.read(key: _keyId);
       final username = await _storage.read(key: _keyUsername);
       final email = await _storage.read(key: _keyEmail);
+      final displayName = await _storage.read(key: _keyDisplayName); 
+      final profilePic = await _storage.read(key: _keyProfilePic); 
 
       if (id == null || username == null || email == null) {
         return null;
@@ -39,6 +46,8 @@ class AuthService {
         id: id,
         username: username,
         email: email,
+        displayName: displayName, 
+        profilePicture: profilePic,
       );
     } catch (e) {
       print("Error reading user data: $e");
@@ -46,19 +55,34 @@ class AuthService {
     }
   }
 
-  // Get just the user ID (common use case)
   Future<String?> getUserId() async {
     return await _storage.read(key: _keyId);
   }
 
-  // Check if logged in
   Future<bool> isLoggedIn() async {
     final id = await _storage.read(key: _keyId);
     return id != null;
   }
 
-  // Clear user data
   Future<void> clearUserData() async {
     await _storage.deleteAll();
+  }
+
+    Future<void> forgotPassword(String email) async {
+    final response = await http .post(
+      Uri.parse('${ApiConfig.baseUrl}/users/forgot-password'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email}),
+    );
+    if (response.statusCode != 200) throw Exception('Failed to send reset email');
+  }
+
+  Future<void> resetPassword(String token, String password) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/users/reset-password/$token'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'password': password}),
+    );
+    if (response.statusCode != 200) throw Exception('Failed to reset password');
   }
 }

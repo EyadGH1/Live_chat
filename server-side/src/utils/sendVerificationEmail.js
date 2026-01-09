@@ -8,7 +8,7 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 
 export const sendVerificationEmail = async (email, token) => {
   // const link = `${process.env.FRONTEND_URL}/#/verify-email?token=${token}`;
-  const link = `https://781722be1f6d.ngrok-free.app/users/verify-email?token=${token}`;
+  const link = `https://03941784be5c.ngrok-free.app/users/verify-email?token=${token}`;
 
 
 

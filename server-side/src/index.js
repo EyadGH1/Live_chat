@@ -33,6 +33,8 @@ const io = new Server(server, {
   transports: ['websocket', 'polling'] 
 });
 
+app.set('socketio', io);
+
 console.log("Loaded URI:", process.env.MONGO_URI);
 
 connectDB();
@@ -50,13 +52,15 @@ app.use(express.json());
 // Pass the io instance to the socket initializer
 initializeSocket(io);
 
+app.set('io', io); 
+
 // ROUTES
 app.use('/chats', chatRoutes);
 app.use('/users', userRoutes);
 app.use('/messages', messageRoutes);
 app.use('/contacts', contactRoutes);
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // Binding to '0.0.0.0' so your physical phone can connect to the server
 server.listen(PORT, '0.0.0.0', () => {
