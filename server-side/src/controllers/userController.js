@@ -157,8 +157,8 @@ export const forgotPassword = async (req, res) => {
     user.resetPasswordExpires = Date.now() + 15 * 60 * 1000; // 15 mins
     await user.save();
 
-    const resetLink = `${process.env.FRONTEND_URL}/#/reset-password/${resetToken}`;
-    await sendResetPasswordEmail(user.email, resetLink);
+  await sendResetPasswordEmail(user.email, resetToken);
+
 
     res.status(200).json({ message: "Password reset email sent" });
   } catch (err) {
