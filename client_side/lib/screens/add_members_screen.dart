@@ -158,10 +158,11 @@ class _AddMembersScreenState extends State<AddMembersScreen> {
           child: InkWell(
             onTap: () {
               setState(() {
-                if (isSelected)
+                if (isSelected) {
                   _selectedUserIds.remove(contact.contact.id);
-                else
+                } else {
                   _selectedUserIds.add(contact.contact.id);
+                }
               });
             },
             borderRadius: BorderRadius.circular(16),
