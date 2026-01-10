@@ -23,7 +23,9 @@ export const sendVerificationEmail = async (email, token) => {
   });
 };
 
-export const sendResetPasswordEmail = async (email, link) => {
+export const sendResetPasswordEmail = async (email, token) => {
+  const link = `${process.env.FRONTEND_URL}/#/reset-password/${token}`;
+
   await transporter.sendMail({
     from: `"LiveChat" <${process.env.EMAIL_USER}>`,
     to: email,
@@ -36,3 +38,4 @@ export const sendResetPasswordEmail = async (email, link) => {
     `,
   });
 };
+
