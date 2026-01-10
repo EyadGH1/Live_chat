@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:namer_app/theme/app_colors.dart';
 
 class LiveChatLogo extends StatelessWidget {
-  const LiveChatLogo();
+  const LiveChatLogo({super.key});
 
   @override
   Widget build(BuildContext context) {

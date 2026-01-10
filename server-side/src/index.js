@@ -62,9 +62,6 @@ app.use('/contacts', contactRoutes);
 
 const PORT = process.env.PORT || 3000;
 
-// Binding to '0.0.0.0' so your physical phone can connect to the server
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server listening on port ${PORT}`);
-  console.log(`Access locally: http://localhost:${PORT}`);
-  console.log(`Access on network: http://0.0.0.0:${PORT}`);
+server.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
 });

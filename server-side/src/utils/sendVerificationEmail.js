@@ -7,13 +7,14 @@ if (!process.env.RESEND_API_KEY) {
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 export const sendVerificationEmail = async (email, token) => {
-  // const link = `${process.env.FRONTEND_URL}/#/verify-email?token=${token}`;
-  const link = `https://03941784be5c.ngrok-free.app/users/verify-email?token=${token}`;
+  const link = `${process.env.FRONTEND_URL}/#/verify-email?token=${token}`;
+  
 
 
 
   await resend.emails.send({
-    from: 'noreply@mychat-test.site',
+    from:'LiveChat <onboarding@resend.dev>'
+,
     to: email,
     subject: 'Verify your email',
     html: `
@@ -28,7 +29,7 @@ export const sendVerificationEmail = async (email, token) => {
 
 export const sendResetPasswordEmail = async (email, link) => {
   await resend.emails.send({
-    from: 'noreply@mychat-test.site',
+    from: 'LiveChat <onboarding@resend.dev>',
     to: email,
     subject: 'Reset your password',
     html: `
