@@ -1,20 +1,18 @@
-import { Resend } from 'resend';
+import nodemailer from 'nodemailer';
 
-if (!process.env.RESEND_API_KEY) {
-  throw new Error('RESEND_API_KEY is missing. Check your .env file');
-}
-
-const resend = new Resend(process.env.RESEND_API_KEY);
+const transporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
 
 export const sendVerificationEmail = async (email, token) => {
   const link = `${process.env.FRONTEND_URL}/#/verify-email?token=${token}`;
-  
 
-
-
-  await resend.emails.send({
-    from:'LiveChat <onboarding@resend.dev>'
-,
+  await transporter.sendMail({
+    from: `"LiveChat" <${process.env.EMAIL_USER}>`,
     to: email,
     subject: 'Verify your email',
     html: `
@@ -25,11 +23,9 @@ export const sendVerificationEmail = async (email, token) => {
   });
 };
 
-
-
 export const sendResetPasswordEmail = async (email, link) => {
-  await resend.emails.send({
-    from: 'LiveChat <onboarding@resend.dev>',
+  await transporter.sendMail({
+    from: `"LiveChat" <${process.env.EMAIL_USER}>`,
     to: email,
     subject: 'Reset your password',
     html: `
