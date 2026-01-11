@@ -29,12 +29,6 @@ export const createChat = async (req, res) => {
     }));
     await ChatMember.insertMany(memberEntries);
 
-    // Update the user documents
-    await User.updateMany(
-      { _id: { $in: members } },
-      { $addToSet: { chats: chat._id } }
-    );
-
     return res.status(201).json(chat);
   } catch (err) {
     console.error(err);
@@ -145,6 +139,7 @@ export const getChatsByUserId = async (req, res) => {
           profilePicture: chat.profilePicture,
           isFavorite: cm.isFavorite,
           isArchived: cm.isArchived,
+          unreadCount: cm.unreadCount || 0,
           name: chat.isGroup
             ? chat.name
             : (function () {
@@ -204,6 +199,7 @@ export const getSingleChat = async (req, res) => {
       profilePicture: chat.profilePicture,
       isFavorite: chatMember.isFavorite,
       isArchived: chatMember.isArchived,
+      unreadCount: chatMember.unreadCount || 0,
       name: chat.isGroup
         ? chat.name
         : (function () {
@@ -320,13 +316,6 @@ export const addGroupMembers = async (req, res) => {
     }));
     await ChatMember.insertMany(memberEntries, { session });
 
-    // Update User models
-    await User.updateMany(
-      { _id: { $in: newMemberIds } },
-      { $addToSet: { chats: chatId } },
-      { session }
-    );
-
     await session.commitTransaction();
 
     await chat.populate([
@@ -392,13 +381,6 @@ export const leaveGroup = async (req, res) => {
 
     // Remove ChatMember entry
     await ChatMember.deleteOne({ chatId, userId }).session(session);
-
-    // Remove chat from User chats array
-    await User.findByIdAndUpdate(
-      userId,
-      { $pull: { chats: chatId } },
-      { session }
-    );
 
     // If no members left, delete the entire chat and its messages
     if (chat.members.length === 0) {

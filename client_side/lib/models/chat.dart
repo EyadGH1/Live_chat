@@ -87,7 +87,7 @@ class ChatModel {
           ? DateTime.tryParse(json['updatedAt'].toString())
           : null,
       isTyping: false,
-      unreadCount: 0,
+      unreadCount: json['unreadCount'] ?? 0,
       isFavorite: json['isFavorite'] ?? false,
       isArchived: json['isArchived'] ?? false,
     );

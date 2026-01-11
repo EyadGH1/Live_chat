@@ -54,7 +54,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     _scrollController.removeListener(_onScroll);
-    _chatService?.leaveChat();
+    _chatService?.leaveChat(widget.chatId);
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -372,18 +372,28 @@ class _ChatAppBarTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final chatService = context.watch<ChatService>();
     final myId = chatService.userId ?? '';
-    final partner = chat.getChatPartner(myId);
+    final bool isGroup = chat.isGroup;
+    final partner = isGroup ? null : chat.getChatPartner(myId);
 
-    final bool isPartnerOnline =
-        partner != null && (chatService.userPresence[partner.id] ?? false);
+    final bool isPartnerOnline = !isGroup &&
+        partner != null &&
+        (chatService.userPresence[partner.id] ?? false);
+
     final bool isConnecting = !isConnected;
 
-    String statusText = isConnecting
-        ? 'Connecting...'
-        : (isPartnerOnline ? 'Online' : 'Offline');
-    Color statusColor = isConnecting
-        ? AppErrorColor
-        : (isPartnerOnline ? AppSuccessColor : Colors.grey);
+    String statusText = '';
+    Color statusColor = Colors.transparent;
+
+    if (isConnecting) {
+      statusText = 'Connecting...';
+      statusColor = AppErrorColor;
+    } else if (!isGroup) {
+      statusText = isPartnerOnline ? 'Online' : 'Offline';
+      statusColor = isPartnerOnline ? AppSuccessColor : Colors.grey;
+    } else {
+      statusText = '${chat.members.length} members';
+      statusColor = Colors.grey;
+    }
 
     return GestureDetector(
       onTap: () {
