@@ -20,6 +20,8 @@ const ChatMemberSchema = new mongoose.Schema(
     isArchived: { type: Boolean, default: false },
     isFavorite: { type: Boolean, default: false },
 
+    unreadCount: { type: Number, default: 0 },
+
     lastReadMessage: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Message',

@@ -22,6 +22,14 @@ class ContactProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void logout() {
+    _contacts = [];
+    _pendingRequests = [];
+    _isLoading = false;
+
+    notifyListeners();
+  }
+
   Future<void> fetchContacts() async {
     print('fetching contacts');
     _contacts = await _contactService.getContacts();

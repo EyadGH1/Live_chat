@@ -45,20 +45,7 @@ class ContactModel {
           : DateTime.now(),
     );
   }
-
-  Map<String, dynamic> toJson() {
-    return {
-      '_id': id,
-      'userId': userId,
-      'contactId': contact.toJson(),
-      'status': status,
-      'requester': requesterId,
-      'isFavorite': isFavorite,
-      'createdAt': createdAt.toIso8601String(),
-      'updatedAt': updatedAt.toIso8601String(),
-    };
-  }
-
+  
   // Helper to check if current user sent the request
   bool didISendRequest(String currentUserId) {
     return requesterId == currentUserId;

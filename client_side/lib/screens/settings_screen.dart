@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:namer_app/services/contact_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -203,8 +204,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             textColor: Theme.of(context).colorScheme.error,
             iconColor: Theme.of(context).colorScheme.error,
             onTap: () async {
+              context.read<ChatService>().logout();
+              context.read<ContactProvider>().logout();
               await AuthService().clearUserData();
-              if (mounted) context.go('/login');
+              if (mounted) {
+                context.go('/login');
+              }
             },
           ),
         ],

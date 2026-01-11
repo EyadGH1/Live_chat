@@ -29,6 +29,32 @@ class ChatModel {
     required this.isArchived,
   });
 
+  ChatModel copyWith({
+    String? name,
+    bool? isMessagingDisabled,
+    List<User>? members,
+    LastMessage? lastMessage,
+    bool? isTyping,
+    int? unreadCount,
+    bool? isFavorite,
+    bool? isArchived,
+  }) {
+    return ChatModel(
+      id: id,
+      name: name ?? this.name,
+      isGroup: isGroup,
+      profilePicture: profilePicture,
+      isMessagingDisabled: isMessagingDisabled ?? this.isMessagingDisabled,
+      members: members ?? this.members,
+      lastMessage: lastMessage ?? this.lastMessage,
+      updatedAt: updatedAt,
+      isTyping: isTyping ?? this.isTyping,
+      unreadCount: unreadCount ?? this.unreadCount,
+      isFavorite: isFavorite ?? this.isFavorite,
+      isArchived: isArchived ?? this.isArchived,
+    );
+  }
+
   factory ChatModel.fromJson(Map<String, dynamic> json,
       {String? currentUserId}) {
     // Parse members list
@@ -48,7 +74,8 @@ class ChatModel {
             (m) => m.id != currentUserId,
             orElse: () => membersList.first,
           );
-          displayName = (otherMember.displayName != null && otherMember.displayName!.isNotEmpty)
+          displayName = (otherMember.displayName != null &&
+                  otherMember.displayName!.isNotEmpty)
               ? otherMember.displayName!
               : otherMember.username;
         } catch (e) {
@@ -83,7 +110,7 @@ class ChatModel {
           ? DateTime.tryParse(json['updatedAt'].toString())
           : null,
       isTyping: false,
-      unreadCount: 0,
+      unreadCount: json['unreadCount'] ?? 0,
       isFavorite: json['isFavorite'] ?? false,
       isArchived: json['isArchived'] ?? false,
     );
@@ -111,35 +138,6 @@ class ChatModel {
     } catch (e) {
       return null;
     }
-  }
-
-  // Create a copy with updated fields
-  ChatModel copyWith({
-    String? id,
-    String? name,
-    bool? isGroup,
-    String? profilePicture,
-    List<User>? members,
-    LastMessage? lastMessage,
-    DateTime? updatedAt,
-    bool? isTyping,
-    int? unreadCount,
-    bool? isFavorite,
-    bool? isArchived,
-  }) {
-    return ChatModel(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      isGroup: isGroup ?? this.isGroup,
-      profilePicture: profilePicture ?? this.profilePicture,
-      members: members ?? this.members,
-      lastMessage: lastMessage ?? this.lastMessage,
-      updatedAt: updatedAt ?? this.updatedAt,
-      isTyping: isTyping ?? this.isTyping,
-      unreadCount: unreadCount ?? this.unreadCount,
-      isFavorite: isFavorite ?? this.isFavorite,
-      isArchived: isArchived ?? this.isArchived,
-    );
   }
 }
 
@@ -179,7 +177,9 @@ class LastMessage {
       text: (json['text'] ?? '').toString(),
       // Handle if sender is a Map (populated) or a String (ID)
       sender: json['sender'] is Map
-          ? (json['sender']['displayName']?.toString() ?? json['sender']['username']?.toString() ?? 'Unknown') // ✨ Priorizar displayName
+          ? (json['sender']['displayName']?.toString() ??
+              json['sender']['username']?.toString() ??
+              'Unknown') // ✨ Priorizar displayName
           : (json['sender']?.toString() ?? 'Unknown'),
       status: (json['status'] ?? 'sent').toString(),
       createdAt: json['createdAt'] != null

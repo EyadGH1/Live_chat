@@ -1,33 +1,34 @@
 import { Message } from "./models/Message.js";
 import { Chat } from "./models/Chat.js";
 import { Contact } from "./models/Contact.js";
+import { ChatMember } from "./models/ChatMember.js";
 
 const roomDrafts = {};
 const onlineUsers = new Set();
 
 
 const canSendMessage = async (senderId, chatId) => {
-  const chat = await Chat.findById(chatId).populate('members');
-  if (!chat) return false;
+    const chat = await Chat.findById(chatId).populate('members');
+    if (!chat) return false;
 
-  if (chat.isGroup) return true;
+    if (chat.isGroup) return true;
 
-  const otherUserId = chat.members.find(
-    m => m._id.toString() !== senderId.toString()
-  )?._id;
+    const otherUserId = chat.members.find(
+        m => m._id.toString() !== senderId.toString()
+    )?._id;
 
-  if (!otherUserId) return false;
+    if (!otherUserId) return false;
 
-  const contacts = await Contact.find({
-    $or: [
-      { userId: senderId, contactId: otherUserId },
-      { userId: otherUserId, contactId: senderId },
-    ],
-  });
+    const contacts = await Contact.find({
+        $or: [
+            { userId: senderId, contactId: otherUserId },
+            { userId: otherUserId, contactId: senderId },
+        ],
+    });
 
-  if (contacts.length !== 2) return false;
+    if (contacts.length !== 2) return false;
 
-  return contacts.every(c => c.status === 'accepted');
+    return contacts.every(c => c.status === 'accepted');
 };
 
 
@@ -37,9 +38,9 @@ export const initializeSocket = (io) => {
 
         const userId = socket.handshake.query.userId;
         if (userId) {
+            socket.userId = userId;
             onlineUsers.add(userId);
             socket.join(userId);
-            console.log(`User ${userId} joined personal room`);
             broadcastStatus(io, userId, true);
         }
 
@@ -51,11 +52,11 @@ export const initializeSocket = (io) => {
             }
 
             socket.join(roomName);
-            
+
             const chat = await Chat.findById(roomName).lean();
             if (chat) {
                 const allowed = await canSendMessage(userId, roomName);
-                
+
                 socket.emit('chat_status', {
                     chatId: roomName,
                     isMessagingDisabled: !allowed
@@ -74,6 +75,11 @@ export const initializeSocket = (io) => {
             socket.emit('room_joined', roomName);
         });
 
+        socket.on('leave_room', (roomName) => {
+            socket.leave(roomName);
+            //console.log(`ROOM: User ${userId} went to HOMEPAGE (Left ${roomName})`);
+        });
+
         socket.on('send_message', async (data) => {
             try {
                 const { chatId, senderId, text, imageUrl } = data;
@@ -85,10 +91,27 @@ export const initializeSocket = (io) => {
                     });
                 }
 
+                // getting ids of all users currently activein this specific chat room
+                const activeSocketIdsInRoom = io.sockets.adapter.rooms.get(chatId) || new Set();
+                const activeUserIdsInRoom = new Set();
+
+                for (const socketId of activeSocketIdsInRoom) {
+                    const clientSocket = io.sockets.sockets.get(socketId);
+                    if (clientSocket?.userId) {
+                        activeUserIdsInRoom.add(clientSocket.userId);
+                    }
+                }
+
                 const chat = await Chat.findById(chatId);
-                const recipient = chat.members.find(m => m.toString() !== senderId);
-                const isRecipientOnline = recipient ? onlineUsers.has(recipient.toString()) : false;
-                const initialStatus = isRecipientOnline ? 'delivered' : 'sent';
+
+
+                const recipientId = chat.members.find(m => m.toString() !== senderId)?.toString();
+                let initialStatus = 'sent';
+                if (activeUserIdsInRoom.has(recipientId)) {
+                    initialStatus = 'seen';
+                } else if (onlineUsers.has(recipientId)) {
+                    initialStatus = 'delivered';
+                }
 
                 const newMessage = new Message({
                     chat: chatId,
@@ -96,10 +119,18 @@ export const initializeSocket = (io) => {
                     text: text,
                     imageUrl: imageUrl,
                     status: initialStatus,
-                    createdAt: new Date()
+                    //createdAt: new Date()
                 });
 
                 const savedMessage = await newMessage.save();
+
+                await ChatMember.updateMany(
+                    {
+                        chatId: chatId,
+                        userId: { $ne: senderId, $nin: Array.from(activeUserIdsInRoom) }
+                    },
+                    { $inc: { unreadCount: 1 } }
+                );
 
                 const updatedChat = await Chat.findByIdAndUpdate(
                     chatId,
@@ -140,11 +171,11 @@ export const initializeSocket = (io) => {
         const activeTypers = new Set();
 
         socket.on('typing_update', async (data) => {
-            const { room, sender, senderId, draft, profilePicture } = data; 
+            const { room, sender, senderId, draft, profilePicture } = data;
             const typingKey = `${room}_${senderId}`;
 
             if (!roomDrafts[room]) roomDrafts[room] = {};
-            
+
             if (draft.length > 0) {
                 roomDrafts[room][senderId] = { sender, senderId, draft, profilePicture };
             } else {
@@ -155,7 +186,7 @@ export const initializeSocket = (io) => {
                 sender,
                 senderId,
                 draft,
-                profilePicture 
+                profilePicture
             });
 
             if (draft.length > 0 && !activeTypers.has(typingKey)) {
@@ -168,9 +199,9 @@ export const initializeSocket = (io) => {
         });
 
         async function broadcastGlobalTyping(room, senderId, isTyping) {
-            const chat = await Chat.findById(room).lean(); 
+            const chat = await Chat.findById(room).lean();
             if (!chat) return;
-            
+
             chat.members.forEach(memberId => {
                 if (memberId.toString() !== senderId) {
                     io.to(memberId.toString()).emit('user_typing_global', {
@@ -186,6 +217,11 @@ export const initializeSocket = (io) => {
                 await Message.updateMany(
                     { chat: chatId, sender: { $ne: userId }, status: { $ne: 'seen' } },
                     { $set: { status: 'seen' } }
+                );
+
+                await ChatMember.findOneAndUpdate(
+                    { chatId: chatId, userId: userId },
+                    { $set: { unreadCount: 0 } }
                 );
 
                 io.to(chatId).emit('messages_seen_update', { chatId });

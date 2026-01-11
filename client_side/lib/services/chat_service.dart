@@ -42,6 +42,16 @@ class ChatService extends ChangeNotifier {
   ChatService(this.contactProvider);
 
   Future<void> init() async {
+    if (socket != null) {
+      socket!.dispose();
+      socket = null;
+    }
+
+    chats = [];
+    messages = [];
+    typingUsers.clear();
+    userPresence.clear();
+
     final user = await _authService.getUser();
     if (user != null) {
       userId = user.id;
@@ -76,9 +86,6 @@ class ChatService extends ChangeNotifier {
       final newMessage = MessageModel.fromJson(data);
       if (data['chatId'] == activeChatId) {
         messages.insert(0, newMessage);
-        if (newMessage.senderId != userId) {
-          markAsSeen(data['chatId']);
-        }
         messages = List.from(messages);
         notifyListeners();
       }
@@ -128,7 +135,9 @@ class ChatService extends ChangeNotifier {
           createdAt: DateTime.parse(data['createdAt']),
         );
 
-        if (data['sender'].toString() != userId) {
+        //oly increment if the user is not currently inside this chat room
+        if (data['sender'].toString() != userId &&
+            incomingChatId != activeChatId) {
           chats[index].unreadCount += 1;
         }
 
@@ -136,6 +145,7 @@ class ChatService extends ChangeNotifier {
         chats.insert(0, chatToMove);
         notifyListeners();
       } else {
+        //handling a message for a chat not yet in the list
         final newChat = await fetchSingleChat(incomingChatId);
 
         if (newChat != null) {
@@ -147,7 +157,8 @@ class ChatService extends ChangeNotifier {
             createdAt: DateTime.parse(data['createdAt']),
           );
 
-          newChat.unreadCount = 1;
+          //if the new message is for the screen I'm currently on, keep count at 0
+          newChat.unreadCount = (incomingChatId == activeChatId) ? 0 : 1;
 
           chats.insert(0, newChat);
           notifyListeners();
@@ -247,6 +258,23 @@ class ChatService extends ChangeNotifier {
     });
   }
 
+  void logout() {
+    socket?.dispose();
+    socket = null;
+
+    chats = [];
+    messages = [];
+
+    typingUsers.clear();
+    userPresence.clear();
+    activeChatId = null;
+    otherUserTyping = "";
+    otherUserDraft = "";
+
+    notifyListeners();
+    print("ChatService state cleared");
+  }
+
   Future<User?> updateProfile(
       {String? displayName, String? profilePicture}) async {
     try {
@@ -290,18 +318,23 @@ class ChatService extends ChangeNotifier {
 
     final index = chats.indexWhere((c) => c.id == chatId);
     if (index != -1) {
-      chats[index].unreadCount = 0;
-      // chats[index].isMessagingDisabled = false;
+      chats[index] = chats[index].copyWith(unreadCount: 0);
     }
+
+    socket?.emit('mark_as_seen', {
+      'chatId': chatId,
+      'userId': userId,
+    });
 
     socket?.emit('join_room', chatId);
     notifyListeners();
   }
 
-  void leaveChat() {
+  void leaveChat(String chatId) {
     activeChatId = null;
     messages.clear();
     typingUsers.clear();
+    socket?.emit('leave_room', chatId);
 
     Future.microtask(() {
       notifyListeners();
@@ -554,7 +587,7 @@ class ChatService extends ChangeNotifier {
       if (response.statusCode == 200) {
         chats.removeWhere((c) => c.id == chatId);
         if (activeChatId == chatId) {
-          leaveChat();
+          leaveChat(chatId);
         }
         notifyListeners();
         return true;
