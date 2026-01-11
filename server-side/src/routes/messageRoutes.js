@@ -12,11 +12,10 @@ const upload = multer({
     fileSize: 5 * 1024 * 1024, // 5MB limit
   },
   fileFilter: (req, file, cb) => {
-    // Ensure only images are accepted
     if (file.mimetype.startsWith('image/')) {
       cb(null, true);
     } else {
-      cb(new Error('Only images are allowed!'), false);
+      cb(new Error(`The server received type ${file.mimetype}`), false);
     }
   }
 });

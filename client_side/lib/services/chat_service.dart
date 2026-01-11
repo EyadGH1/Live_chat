@@ -455,43 +455,45 @@ class ChatService extends ChangeNotifier {
   }
 
   Future<String?> uploadImage(XFile? imageFile) async {
-    if (imageFile == null) return null;
+  if (imageFile == null) return null;
+  try {
+    final url = Uri.parse('${ApiConfig.baseUrl}/messages/upload');
+    final request = http.MultipartRequest('POST', url);
 
-    try {
-      final url = Uri.parse('${ApiConfig.baseUrl}/messages/upload');
-      final request = http.MultipartRequest('POST', url);
+    final extension = imageFile.name.split('.').last.toLowerCase();
+    final mimeType = (extension == 'jpg' || extension == 'jpeg') ? 'jpeg' : 'png';
 
-      if (kIsWeb) {
-        // 1. Read bytes for Chrome compatibility
-        final bytes = await imageFile.readAsBytes();
+    if (kIsWeb) {
+      final bytes = await imageFile.readAsBytes();
+      request.files.add(http.MultipartFile.fromBytes(
+        'image', 
+        bytes, 
+        filename: imageFile.name,
+        contentType: MediaType('image', 'jpeg'), 
+      ));
+    } else {
+      request.files.add(await http.MultipartFile.fromPath(
+        'image', 
+        imageFile.path,
+        contentType: MediaType('image', 'jpeg'), 
+      ));
+    }
 
-        // 2. Add filename and MediaType so Multer populates 'req.file'
-        request.files.add(http.MultipartFile.fromBytes(
-          'image', // MUST match your server's upload.single('image')
-          bytes,
-          filename: imageFile.name,
-          contentType: MediaType('image', 'jpeg'),
-        ));
-      } else {
-        // 3. Keep path-based version for teammates on mobile
-        request.files.add(await http.MultipartFile.fromPath(
-          'image',
-          imageFile.path,
-        ));
-      }
+    final response = await request.send();
+    final responseBody = await response.stream.bytesToString();
 
-      final response = await request.send();
-      if (response.statusCode == 200) {
-        final responseData = await response.stream.bytesToString();
-        final data = jsonDecode(responseData);
-        return data['imageUrl']; // This URL goes to Cloudinary
-      }
-      return null;
-    } catch (e) {
-      print("Upload error: $e");
+    if (response.statusCode == 200) {
+      final data = jsonDecode(responseBody);
+      return data['imageUrl'];
+    } else {
+      print("SERVER ERROR ${response.statusCode}: $responseBody"); 
       return null;
     }
+  } catch (e) {
+    print("Upload error: $e");
+    return null;
   }
+}
 
   void sendMessage(String chatId, String text, {String? imageUrl}) {
     if (socket == null || userId == null) return;
