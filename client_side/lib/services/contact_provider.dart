@@ -1,5 +1,3 @@
-
-
 import 'package:flutter/material.dart';
 import 'package:namer_app/models/contact.dart';
 import 'package:namer_app/services/contacts_service.dart';
@@ -15,7 +13,7 @@ class ContactProvider extends ChangeNotifier {
   bool _isLoading = false;
 
   // Public getters
-  
+
   List<ContactModel> get contacts => _contacts;
   List<ContactModel> get pendingRequests => _pendingRequests;
   int get pendingCount => _pendingRequests.length;
@@ -36,7 +34,14 @@ class ContactProvider extends ChangeNotifier {
     _setLoading(false);
   }
 
-  
+  /// Clears all contact data when user logs out
+  void logout() {
+    _contacts = [];
+    _pendingRequests = [];
+    _isLoading = false;
+    notifyListeners();
+  }
+
   // Fetch operations
 
   Future<void> fetchContacts() async {
@@ -50,7 +55,7 @@ class ContactProvider extends ChangeNotifier {
   }
 
   // Contact requests
-  
+
   Future<void> sendRequest(String username) async {
     await _contactService.sendContactRequest(username);
   }
@@ -67,9 +72,8 @@ class ContactProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  
   // Accept / Reject logic
-  
+
   Future<void> acceptRequest(ContactModel request) async {
     await _contactService.acceptRequest(request.contact.id);
     removePendingRequest(request.id);
@@ -104,26 +108,23 @@ class ContactProvider extends ChangeNotifier {
       {'isFavorite': newStatus},
     );
 
-    final int index =
-        _contacts.indexWhere((c) => c.id == contact.id);
+    final int index = _contacts.indexWhere((c) => c.id == contact.id);
 
     if (index != -1) {
-      _contacts[index] =
-          contact.copyWith(isFavorite: newStatus);
+      _contacts[index] = contact.copyWith(isFavorite: newStatus);
       notifyListeners();
     }
   }
 
-  
   // Internal helpers (safe)
-  
+
   void _setLoading(bool value) {
     _isLoading = value;
     notifyListeners();
   }
 }
 
-//Extensions 
+//Extensions
 
 extension ContactProviderExtensions on ContactProvider {
   /// Convenience helper for UI
