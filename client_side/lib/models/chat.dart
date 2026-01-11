@@ -1,7 +1,11 @@
+
 import 'package:namer_app/models/user.dart';
 
+typedef ChatId = String;
+typedef MessageId = String;
+
 class ChatModel {
-  final String id;
+  final ChatId id;
   final String name;
   final bool isGroup;
   final String? profilePicture;
@@ -29,38 +33,38 @@ class ChatModel {
     required this.isArchived,
   });
 
-  factory ChatModel.fromJson(Map<String, dynamic> json,
-      {String? currentUserId}) {
-    // Parse members list
+  factory ChatModel.fromJson(
+    Map<String, dynamic> json, {
+    String? currentUserId,
+  }) {
     final membersList = json['members'] != null
-        ? (json['members'] as List).map((m) => User.fromJson(m)).toList()
+        ? (json['members'] as List)
+            .map((m) => User.fromJson(m))
+            .toList()
         : <User>[];
 
-    // Determine display name
     String displayName = json['name']?.toString() ?? '';
 
-    // For DMs (non-group chats), use the other user's name
     if (!json['isGroup'] && displayName.isEmpty && membersList.isNotEmpty) {
       if (currentUserId != null) {
         try {
-          // Find the member who is NOT the current user
           final otherMember = membersList.firstWhere(
             (m) => m.id != currentUserId,
             orElse: () => membersList.first,
           );
-          displayName = (otherMember.displayName != null && otherMember.displayName!.isNotEmpty)
-              ? otherMember.displayName!
-              : otherMember.username;
-        } catch (e) {
+          displayName =
+              (otherMember.displayName != null &&
+                      otherMember.displayName!.isNotEmpty)
+                  ? otherMember.displayName!
+                  : otherMember.username;
+        } catch (_) {
           displayName = 'Chat';
         }
       } else {
-        // If no currentUserId provided, use first member's name
         displayName = membersList.first.username;
       }
     }
 
-    // For group chats, if name is still empty, create a default
     if (json['isGroup'] && displayName.isEmpty) {
       if (membersList.length <= 3) {
         displayName = membersList.map((m) => m.username).join(', ');
@@ -103,19 +107,24 @@ class ChatModel {
     };
   }
 
-  // Helper method to get chat partner in DM
+
+
+  bool get hasUnreadMessages => unreadCount > 0;
+  bool get isDirectMessage => !isGroup;
+  bool get isActive => !isArchived;
+  bool get canSendMessages => !isMessagingDisabled;
+
   User? getChatPartner(String currentUserId) {
     if (isGroup) return null;
     try {
       return members.firstWhere((m) => m.id != currentUserId);
-    } catch (e) {
+    } catch (_) {
       return null;
     }
   }
 
-  // Create a copy with updated fields
   ChatModel copyWith({
-    String? id,
+    ChatId? id,
     String? name,
     bool? isGroup,
     String? profilePicture,
@@ -141,10 +150,37 @@ class ChatModel {
       isArchived: isArchived ?? this.isArchived,
     );
   }
+
+  factory ChatModel.empty() {
+    return ChatModel(
+      id: '',
+      name: '',
+      isGroup: false,
+      members: const [],
+      isFavorite: false,
+      isArchived: false,
+    );
+  }
+
+  @override
+  String toString() {
+    return 'ChatModel(id: $id, name: $name, members: ${members.length})';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is ChatModel && other.id == id && other.isGroup == isGroup;
+  }
+
+  @override
+  int get hashCode => id.hashCode ^ isGroup.hashCode;
 }
 
+
+
 class LastMessage {
-  final String id;
+  final MessageId id;
   final String text;
   final String sender;
   final String status;
@@ -157,8 +193,9 @@ class LastMessage {
     required this.status,
     required this.createdAt,
   });
+
   LastMessage copyWith({
-    String? id,
+    MessageId? id,
     String? text,
     String? sender,
     String? status,
@@ -177,13 +214,15 @@ class LastMessage {
     return LastMessage(
       id: (json['_id'] ?? '').toString(),
       text: (json['text'] ?? '').toString(),
-      // Handle if sender is a Map (populated) or a String (ID)
       sender: json['sender'] is Map
-          ? (json['sender']['displayName']?.toString() ?? json['sender']['username']?.toString() ?? 'Unknown') // ✨ Priorizar displayName
+          ? (json['sender']['displayName']?.toString() ??
+              json['sender']['username']?.toString() ??
+              'Unknown')
           : (json['sender']?.toString() ?? 'Unknown'),
       status: (json['status'] ?? 'sent').toString(),
       createdAt: json['createdAt'] != null
-          ? DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now()
+          ? DateTime.tryParse(json['createdAt'].toString()) ??
+              DateTime.now()
           : DateTime.now(),
     );
   }
@@ -197,4 +236,33 @@ class LastMessage {
       'createdAt': createdAt.toIso8601String(),
     };
   }
+
+  // Safe helpers
+  bool get isDelivered => status == 'delivered';
+  bool get isRecent =>
+      DateTime.now().difference(createdAt).inMinutes < 5;
+
+  @override
+  String toString() {
+    return 'LastMessage(id: $id, sender: $sender)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is LastMessage && other.id == id;
+  }
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
+
+
+extension ChatModelExtensions on ChatModel {
+  bool get hasMembers => members.isNotEmpty;
+}
+
+extension LastMessageExtensions on LastMessage {
+  bool get isFromSystem => sender == 'system';
 }

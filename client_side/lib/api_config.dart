@@ -5,3 +5,4 @@ class ApiConfig {
       'https://starfish-app-mjk27.ondigitalocean.app';
   static const String socketUrl = baseUrl;
 }
+
