@@ -1,9 +1,12 @@
+
+typedef UserId = String;
+
 class User {
-  final String id;
+  final UserId id;
   final String username;
   final String email;
-  final String? displayName; 
-  final String? profilePicture; 
+  final String? displayName;
+  final String? profilePicture;
   final bool? isVerified;
 
   User({
@@ -37,8 +40,30 @@ class User {
     };
   }
 
+  
+  // Safe helpers & getters
+  
+
+  /// Returns displayName if exists, otherwise username
+  String get resolvedName =>
+      (displayName != null && displayName!.isNotEmpty)
+          ? displayName!
+          : username;
+
+  /// Check if user has a profile picture
+  bool get hasProfilePicture =>
+      profilePicture != null && profilePicture!.isNotEmpty;
+
+  /// Verification helpers
+  bool get isAccountVerified => isVerified == true;
+  bool get isAccountUnverified => isVerified == false;
+
+  /// Simple computed helpers
+  bool get hasEmail => email.isNotEmpty;
+  bool get hasUsername => username.isNotEmpty;
+
   User copyWith({
-    String? id,
+    UserId? id,
     String? username,
     String? email,
     String? displayName,
@@ -55,6 +80,28 @@ class User {
     );
   }
 
+  
+  // Factories & utilities
+  
+
+  factory User.empty() {
+    return User(
+      id: '',
+      username: '',
+      email: '',
+      displayName: null,
+      profilePicture: null,
+      isVerified: null,
+    );
+  }
+
+  @override
+  String toString() {
+    return 'User(id: $id, username: $username, verified: $isVerified)';
+  }
+
+  
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
@@ -63,4 +110,11 @@ class User {
 
   @override
   int get hashCode => id.hashCode;
+}
+
+// Extensions 
+
+extension UserExtensions on User {
+  bool get canChat => isVerified == true;
+  bool get isGuest => id.isEmpty;
 }

@@ -1,6 +1,10 @@
+
+typedef MessageId = String;
+typedef UserId = String;
+
 class MessageModel {
-  final String id;
-  final String senderId;
+  final MessageId id;
+  final UserId senderId;
   final String? senderName;
   final String text;
   final String imageUrl;
@@ -21,25 +25,131 @@ class MessageModel {
 
   factory MessageModel.fromJson(Map<String, dynamic> json) {
     final rawDate = json['createdAt'] ?? '';
-    
+
     String? name;
     if (json['sender'] is Map) {
-      name = json['sender']['displayName'] ?? json['sender']['username'];
+      name = json['sender']['displayName'] ??
+          json['sender']['username'];
     }
-    
+
     return MessageModel(
       id: (json['_id'] ?? '').toString(),
-      senderId: json['sender'] is Map 
-          ? json['sender']['_id'].toString() 
-          : (json['sender'] ?? json['senderId'] ?? '').toString(),
+      senderId: json['sender'] is Map
+          ? json['sender']['_id'].toString()
+          : (json['sender'] ??
+                  json['senderId'] ??
+                  '')
+              .toString(),
       senderName: name,
       text: (json['text'] ?? '').toString(),
       imageUrl: (json['imageUrl'] ?? '').toString(),
       status: (json['status'] ?? 'sent').toString(),
       rawTimestamp: rawDate,
       timestamp: rawDate.isNotEmpty
-          ? DateTime.parse(rawDate).toLocal().toString().substring(11, 16)
+          ? DateTime.parse(rawDate)
+              .toLocal()
+              .toString()
+              .substring(11, 16)
           : '',
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      '_id': id,
+      'senderId': senderId,
+      'senderName': senderName,
+      'text': text,
+      'imageUrl': imageUrl,
+      'timestamp': timestamp,
+      'rawTimestamp': rawTimestamp,
+      'status': status,
+    };
+  }
+
+  
+
+  bool get hasText => text.isNotEmpty;
+  bool get hasImage => imageUrl.isNotEmpty;
+
+  bool get isSent => status == 'sent';
+  bool get isDelivered => status == 'delivered';
+  bool get isRead => status == 'read';
+
+  bool get isEmptyMessage => text.isEmpty && imageUrl.isEmpty;
+
+  DateTime? get parsedDate {
+    if (rawTimestamp.isEmpty) return null;
+    try {
+      return DateTime.parse(rawTimestamp).toLocal();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool get isRecent {
+    final date = parsedDate;
+    if (date == null) return false;
+    return DateTime.now().difference(date).inMinutes < 5;
+  }
+
+  
+
+  MessageModel copyWith({
+    MessageId? id,
+    UserId? senderId,
+    String? senderName,
+    String? text,
+    String? imageUrl,
+    String? timestamp,
+    String? rawTimestamp,
+    String? status,
+  }) {
+    return MessageModel(
+      id: id ?? this.id,
+      senderId: senderId ?? this.senderId,
+      senderName: senderName ?? this.senderName,
+      text: text ?? this.text,
+      imageUrl: imageUrl ?? this.imageUrl,
+      timestamp: timestamp ?? this.timestamp,
+      rawTimestamp: rawTimestamp ?? this.rawTimestamp,
+      status: status ?? this.status,
+    );
+  }
+
+  factory MessageModel.empty() {
+    return MessageModel(
+      id: '',
+      senderId: '',
+      senderName: null,
+      text: '',
+      imageUrl: '',
+      timestamp: '',
+      rawTimestamp: '',
+      status: 'sent',
+    );
+  }
+
+  
+
+  @override
+  String toString() {
+    return 'MessageModel(id: $id, senderId: $senderId, status: $status)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is MessageModel && other.id == id;
+  }
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
+
+
+extension MessageModelExtensions on MessageModel {
+  bool get canRetrySending => status == 'failed';
+  bool get isSystemMessage => senderId == 'system';
 }

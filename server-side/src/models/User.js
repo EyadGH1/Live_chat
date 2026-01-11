@@ -26,14 +26,7 @@ const UserSchema = new mongoose.Schema(
     profilePicture: { 
       type: String, default: "" 
     },
-
-    chats: [
-      {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Chat',
-      },
-    ],
-
+    
     isVerified: { 
       type: Boolean, 
       default: false 

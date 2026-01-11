@@ -5,12 +5,15 @@ import 'package:provider/provider.dart';
 import 'theme/theme_provider.dart';
 import 'theme/app_theme.dart';
 import 'services/chat_service.dart';
+import 'package:flutter/services.dart';
 
 void main() async {
-  // Required to ensure Flutter is ready before calling async services
   WidgetsFlutterBinding.ensureInitialized();
-
-  //await AuthService().clearUserData();
+  
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
 
   final contactProvider = ContactProvider();
   final chatService = ChatService(contactProvider);
