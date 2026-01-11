@@ -94,6 +94,7 @@ class ChatService extends ChangeNotifier {
     socket?.on('members_added', (data) {
       final String chatId = data['chatId'];
       final List rawMembers = data['newMembers'];
+      final systemMessage = data['systemMessage'];
 
       final index = chats.indexWhere((c) => c.id == chatId);
       if (index != -1) {
@@ -105,6 +106,19 @@ class ChatService extends ChangeNotifier {
             chats[index].members.add(user);
           }
         }
+
+        // Update last message with system message
+        if (systemMessage != null) {
+          chats[index].lastMessage = LastMessage.fromJson(systemMessage);
+        }
+
+        // If user is in this chat, add the system message to messages
+        if (activeChatId == chatId && systemMessage != null) {
+          final newMessage = MessageModel.fromJson(systemMessage);
+          messages.insert(0, newMessage);
+          messages = List.from(messages);
+        }
+
         notifyListeners();
       }
     });
@@ -112,11 +126,25 @@ class ChatService extends ChangeNotifier {
     socket?.on('member_left', (data) {
       final String chatId = data['chatId'];
       final String leftUserId = data['userId'];
+      final String userName = data['userName'] ?? 'Someone';
+      final systemMessage = data['systemMessage'];
 
       final index = chats.indexWhere((c) => c.id == chatId);
 
       if (index != -1) {
         chats[index].members.removeWhere((m) => m.id == leftUserId);
+
+        // Update last message with system message
+        if (systemMessage != null) {
+          chats[index].lastMessage = LastMessage.fromJson(systemMessage);
+        }
+
+        // If user is in this chat, add the system message to messages
+        if (activeChatId == chatId && systemMessage != null) {
+          final newMessage = MessageModel.fromJson(systemMessage);
+          messages.insert(0, newMessage);
+          messages = List.from(messages);
+        }
 
         notifyListeners();
       }
