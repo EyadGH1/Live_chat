@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:namer_app/models/contact.dart';
 import 'package:namer_app/services/contact_provider.dart';
@@ -89,12 +88,42 @@ class _RequestsScreenState extends State<RequestsScreen> {
     );
   }
 
+  // Build profile picture widget
+  Widget _buildProfilePicture(ContactModel request) {
+    final hasProfilePicture = request.contact.hasProfilePicture;
+    final username = request.contact.username;
+
+    if (hasProfilePicture) {
+      return CircleAvatar(
+        radius: 24,
+        backgroundImage: NetworkImage(request.contact.profilePicture!),
+        backgroundColor: Colors.grey[300],
+        onBackgroundImageError: (_, __) {
+          // Fallback handled by errorBuilder in child
+        },
+        child: null,
+      );
+    } else {
+      return CircleAvatar(
+        radius: 24,
+        backgroundColor: AppPrimaryColor,
+        child: Text(
+          username.isNotEmpty ? username[0].toUpperCase() : '?',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      );
+    }
+  }
+
   // Build
   @override
   Widget build(BuildContext context) {
     final contactProvider = context.watch<ContactProvider>();
-    final List<ContactModel> requests =
-        contactProvider.pendingRequests;
+    final List<ContactModel> requests = contactProvider.pendingRequests;
 
     return Scaffold(
       appBar: AppBar(
@@ -105,8 +134,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () =>
-              contactProvider.fetchPendingRequests(),
+          onRefresh: () => contactProvider.fetchPendingRequests(),
           child: requests.isEmpty
               ? _buildEmptyState()
               : ListView.builder(
@@ -129,8 +157,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
     ContactProvider provider,
     ContactModel request,
   ) {
-    final bool isProcessing =
-        _isProcessing(request.id);
+    final bool isProcessing = _isProcessing(request.id);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -138,38 +165,39 @@ class _RequestsScreenState extends State<RequestsScreen> {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
-        border:
-            Border.all(color: Colors.blue.withOpacity(0.3)),
+        border: Border.all(color: AppPrimaryColor.withOpacity(0.3)),
       ),
       child: Column(
         children: [
           Row(
             children: [
-              CircleAvatar(
-                backgroundColor: Colors.blue,
-                child: Text(
-                  request.contact.username[0].toUpperCase(),
-                  style:
-                      const TextStyle(color: Colors.white),
-                ),
-              ),
+              _buildProfilePicture(request),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      request.contact.username,
+                      request.contact.resolvedName,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
+                        fontSize: 16,
                       ),
                     ),
+                    if (request.contact.displayName != null &&
+                        request.contact.displayName!.isNotEmpty)
+                      Text(
+                        '@${request.contact.username}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey[600],
+                        ),
+                      ),
                     Text(
                       request.contact.email,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey,
+                        color: Colors.grey[500],
                       ),
                     ),
                   ],
@@ -192,13 +220,18 @@ class _RequestsScreenState extends State<RequestsScreen> {
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child:
-                              CircularProgressIndicator(
+                          child: CircularProgressIndicator(
                             strokeWidth: 2,
+                            color: Colors.white,
                           ),
                         )
                       : const Icon(Icons.check),
                   label: const Text('Accept'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppPrimaryColor,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -213,8 +246,9 @@ class _RequestsScreenState extends State<RequestsScreen> {
                   icon: const Icon(Icons.close),
                   label: const Text('Reject'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    side: const BorderSide(color: Colors.red),
+                    foregroundColor: AppErrorColor,
+                    side: const BorderSide(color: AppErrorColor),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                 ),
               ),
@@ -228,8 +262,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
   Widget _buildEmptyState() {
     return Center(
       child: Column(
-        mainAxisAlignment:
-            MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
             Icons.mark_email_read_outlined,
@@ -237,8 +270,21 @@ class _RequestsScreenState extends State<RequestsScreen> {
             color: Colors.grey.withOpacity(0.5),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
+            'No pending requests',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).textTheme.titleMedium?.color,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
             'New requests will show up here',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.grey[600],
+            ),
           ),
         ],
       ),

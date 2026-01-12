@@ -240,7 +240,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
   }
 
   void _confirmDelete(BuildContext context, ContactModel contact) {
-
     final contactProvider = context.read<ContactProvider>();
 
     showDialog(
@@ -294,7 +293,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // 1. Visual Element
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
@@ -308,7 +306,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
               ),
             ),
             const SizedBox(height: 24),
-
             Text(
               isSearching ? 'No results found' : 'No contacts yet',
               style: TextStyle(

@@ -12,9 +12,8 @@ class SectionHeader extends StatelessWidget {
         Text(
           title,
           style: TextStyle(
-            fontSize: 28, 
-            fontWeight: FontWeight.bold, 
-            // ✨ Ahora el color sigue al tema automáticamente
+            fontSize: 28,
+            fontWeight: FontWeight.bold,
             color: Theme.of(context).textTheme.titleLarge?.color,
           ),
         ),
@@ -24,10 +23,7 @@ class SectionHeader extends StatelessWidget {
             height: 3,
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [
-                  AppPrimaryColor, 
-                  AppPrimaryColor.withOpacity(0.0)
-                ],
+                colors: [AppPrimaryColor, AppPrimaryColor.withOpacity(0.0)],
               ),
             ),
           ),

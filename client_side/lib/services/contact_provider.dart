@@ -34,7 +34,7 @@ class ContactProvider extends ChangeNotifier {
     _setLoading(false);
   }
 
-  /// Clears all contact data when user logs out
+  // Clears all contact data when user logs out
   void logout() {
     _contacts = [];
     _pendingRequests = [];
@@ -124,9 +124,9 @@ class ContactProvider extends ChangeNotifier {
   }
 }
 
-//Extensions
+// Extensions
 
 extension ContactProviderExtensions on ContactProvider {
-  /// Convenience helper for UI
+  // Convenience helper for UI
   bool get isIdle => !isLoading;
 }

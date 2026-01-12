@@ -7,7 +7,7 @@ import 'package:namer_app/services/auth_service.dart';
 class ContactService {
   final AuthService _authService = AuthService();
 
-  /// Send a contact request to a user by username
+  // Send a contact request to a user by username
   Future<String> sendContactRequest(String username) async {
     try {
       final user = await _authService.getUser();
@@ -42,44 +42,40 @@ class ContactService {
   }
 
   Future<List<ContactModel>> getContacts() async {
-    try{
-      final user = await _authService.getUser();
-      if (user == null) throw Exception('User session not found');
-
-      final url = Uri.parse('${ApiConfig.baseUrl}/contacts/get_contacts/${user.id}');
-
-      final response = await http.get(url);
-
-      if (response.statusCode == 200) {
-        final List<dynamic> jsonList = jsonDecode(response.body);
-        return jsonList
-            .map((json) => ContactModel.fromJson(json))
-            .toList();
-        
-      } else {
-        final errorBody = jsonDecode(response.body);
-        throw Exception(errorBody['message'] ?? 'Failed to load contacts');
-      }
-
-    }catch(e){
-      throw Exception('Connection error: $e');
-    }
-  }
-
-    Future<List<ContactModel>> getContactRequests() async {
     try {
       final user = await _authService.getUser();
       if (user == null) throw Exception('User session not found');
 
-      final url = Uri.parse('${ApiConfig.baseUrl}/contacts/requests/${user.id}');
+      final url =
+          Uri.parse('${ApiConfig.baseUrl}/contacts/get_contacts/${user.id}');
 
       final response = await http.get(url);
 
       if (response.statusCode == 200) {
         final List<dynamic> jsonList = jsonDecode(response.body);
-        return jsonList
-            .map((json) => ContactModel.fromJson(json))
-            .toList();
+        return jsonList.map((json) => ContactModel.fromJson(json)).toList();
+      } else {
+        final errorBody = jsonDecode(response.body);
+        throw Exception(errorBody['message'] ?? 'Failed to load contacts');
+      }
+    } catch (e) {
+      throw Exception('Connection error: $e');
+    }
+  }
+
+  Future<List<ContactModel>> getContactRequests() async {
+    try {
+      final user = await _authService.getUser();
+      if (user == null) throw Exception('User session not found');
+
+      final url =
+          Uri.parse('${ApiConfig.baseUrl}/contacts/requests/${user.id}');
+
+      final response = await http.get(url);
+
+      if (response.statusCode == 200) {
+        final List<dynamic> jsonList = jsonDecode(response.body);
+        return jsonList.map((json) => ContactModel.fromJson(json)).toList();
       } else {
         final errorBody = jsonDecode(response.body);
         throw Exception(errorBody['message'] ?? 'Failed to load requests');
@@ -121,14 +117,15 @@ class ContactService {
       } else if (response.statusCode == 404) {
         throw Exception('Request not found');
       } else {
-        throw Exception(responseBody['message'] ?? 'Failed to respond to request');
+        throw Exception(
+            responseBody['message'] ?? 'Failed to respond to request');
       }
     } catch (e) {
       throw Exception('Connection error: $e');
     }
   }
 
-  /// Accept a contact request
+  // Accept a contact request
   Future<void> acceptRequest(String requesterId) async {
     await respondToRequest(
       requesterId: requesterId,
@@ -136,7 +133,7 @@ class ContactService {
     );
   }
 
-  /// Reject a contact request
+  // Reject a contact request
   Future<void> rejectRequest(String requesterId) async {
     await respondToRequest(
       requesterId: requesterId,
@@ -174,7 +171,8 @@ class ContactService {
     }
   }
 
-  Future<void> updateContactStatus(String contactId, Map<String, dynamic> data) async {
+  Future<void> updateContactStatus(
+      String contactId, Map<String, dynamic> data) async {
     try {
       final url = Uri.parse('${ApiConfig.baseUrl}/contacts/$contactId/status');
       final response = await http.patch(
@@ -199,9 +197,7 @@ class ContactService {
       final url = Uri.parse('${ApiConfig.baseUrl}/contacts/$contactId');
       final response = await http.delete(
         url,
-        body: jsonEncode({
-          "userId": user.id
-        }),
+        body: jsonEncode({"userId": user.id}),
         headers: {'Content-Type': 'application/json'},
       );
 

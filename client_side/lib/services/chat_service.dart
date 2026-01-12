@@ -163,7 +163,7 @@ class ChatService extends ChangeNotifier {
           createdAt: DateTime.parse(data['createdAt']),
         );
 
-        //oly increment if the user is not currently inside this chat room
+        // Only increment if the user is not currently inside this chat room
         if (data['sender'].toString() != userId &&
             incomingChatId != activeChatId) {
           chats[index].unreadCount += 1;
@@ -173,7 +173,7 @@ class ChatService extends ChangeNotifier {
         chats.insert(0, chatToMove);
         notifyListeners();
       } else {
-        //handling a message for a chat not yet in the list
+        // Handling a message for a chat not yet in the list
         final newChat = await fetchSingleChat(incomingChatId);
 
         if (newChat != null) {
@@ -185,7 +185,7 @@ class ChatService extends ChangeNotifier {
             createdAt: DateTime.parse(data['createdAt']),
           );
 
-          //if the new message is for the screen I'm currently on, keep count at 0
+          // If the new message is for the screen I'm currently on, keep count at 0
           newChat.unreadCount = (incomingChatId == activeChatId) ? 0 : 1;
 
           chats.insert(0, newChat);
@@ -272,7 +272,7 @@ class ChatService extends ChangeNotifier {
       notifyListeners();
     });
 
-    //contact logic listeners
+    // Contact logic listeners
     socket?.on('contact:request_received', (data) {
       print('socket event triggered: contact:request_received');
       final newRequest = ContactModel.fromJson(data);
@@ -455,45 +455,46 @@ class ChatService extends ChangeNotifier {
   }
 
   Future<String?> uploadImage(XFile? imageFile) async {
-  if (imageFile == null) return null;
-  try {
-    final url = Uri.parse('${ApiConfig.baseUrl}/messages/upload');
-    final request = http.MultipartRequest('POST', url);
+    if (imageFile == null) return null;
+    try {
+      final url = Uri.parse('${ApiConfig.baseUrl}/messages/upload');
+      final request = http.MultipartRequest('POST', url);
 
-    final extension = imageFile.name.split('.').last.toLowerCase();
-    final mimeType = (extension == 'jpg' || extension == 'jpeg') ? 'jpeg' : 'png';
+      final extension = imageFile.name.split('.').last.toLowerCase();
+      final mimeType =
+          (extension == 'jpg' || extension == 'jpeg') ? 'jpeg' : 'png';
 
-    if (kIsWeb) {
-      final bytes = await imageFile.readAsBytes();
-      request.files.add(http.MultipartFile.fromBytes(
-        'image', 
-        bytes, 
-        filename: imageFile.name,
-        contentType: MediaType('image', 'jpeg'), 
-      ));
-    } else {
-      request.files.add(await http.MultipartFile.fromPath(
-        'image', 
-        imageFile.path,
-        contentType: MediaType('image', 'jpeg'), 
-      ));
-    }
+      if (kIsWeb) {
+        final bytes = await imageFile.readAsBytes();
+        request.files.add(http.MultipartFile.fromBytes(
+          'image',
+          bytes,
+          filename: imageFile.name,
+          contentType: MediaType('image', 'jpeg'),
+        ));
+      } else {
+        request.files.add(await http.MultipartFile.fromPath(
+          'image',
+          imageFile.path,
+          contentType: MediaType('image', 'jpeg'),
+        ));
+      }
 
-    final response = await request.send();
-    final responseBody = await response.stream.bytesToString();
+      final response = await request.send();
+      final responseBody = await response.stream.bytesToString();
 
-    if (response.statusCode == 200) {
-      final data = jsonDecode(responseBody);
-      return data['imageUrl'];
-    } else {
-      print("SERVER ERROR ${response.statusCode}: $responseBody"); 
+      if (response.statusCode == 200) {
+        final data = jsonDecode(responseBody);
+        return data['imageUrl'];
+      } else {
+        print("SERVER ERROR ${response.statusCode}: $responseBody");
+        return null;
+      }
+    } catch (e) {
+      print("Upload error: $e");
       return null;
     }
-  } catch (e) {
-    print("Upload error: $e");
-    return null;
   }
-}
 
   void sendMessage(String chatId, String text, {String? imageUrl}) {
     if (socket == null || userId == null) return;

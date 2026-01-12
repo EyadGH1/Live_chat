@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 
 class ActionButton extends StatelessWidget {
-  // Removed the '_'
   final String text;
   final IconData? icon;
   final Color color;
   final bool isSecondary;
   final VoidCallback? onPressed;
   final bool isLoading;
-   final double? width;
+  final double? width;
 
   const ActionButton({
     super.key,
