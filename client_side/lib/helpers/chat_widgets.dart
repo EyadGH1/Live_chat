@@ -4,21 +4,23 @@ import 'package:namer_app/theme/app_colors.dart';
 class MessageBubble extends StatelessWidget {
   final bool isMe;
   final String message;
-  final String? senderName; 
+  final String? senderName;
   final String? imageUrl;
   final String time;
   final String status;
   final VoidCallback? onLongPress;
+  final bool isSystemMessage;
 
   const MessageBubble({
     super.key,
     required this.isMe,
     required this.message,
-    this.senderName, 
+    this.senderName,
     this.imageUrl,
     required this.time,
     required this.status,
     this.onLongPress,
+    this.isSystemMessage = false,
   });
 
   Widget _buildStatusIcon(String status) {
@@ -36,6 +38,34 @@ class MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Special rendering for system messages
+    if (isSystemMessage) {
+      return Center(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.grey.withOpacity(0.2),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            message,
+            style: TextStyle(
+              color: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.color
+                  ?.withOpacity(0.7),
+              fontSize: 12,
+              fontStyle: FontStyle.italic,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+
+    // Regular message rendering
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: GestureDetector(
@@ -89,12 +119,11 @@ class MessageBubble extends StatelessWidget {
                 constraints: BoxConstraints(
                     maxWidth: MediaQuery.of(context).size.width * 0.75),
                 decoration: BoxDecoration(
-                  color: isMe 
-                  ? AppPrimaryColor 
-                  : (Theme.of(context).brightness == Brightness.dark 
-                        ? Colors.grey[800]  
-                        : Colors.grey[200]
-                    ), 
+                  color: isMe
+                      ? AppPrimaryColor
+                      : (Theme.of(context).brightness == Brightness.dark
+                          ? Colors.grey[800]
+                          : Colors.grey[200]),
                   borderRadius: BorderRadius.only(
                     topLeft: const Radius.circular(16),
                     topRight: const Radius.circular(16),
@@ -104,13 +133,12 @@ class MessageBubble extends StatelessWidget {
                 ),
                 child: Text(
                   message,
-                  style:  TextStyle(
-                      color: isMe 
-                          ? Colors.white 
-                          : Theme.of(context).textTheme.bodyLarge?.color, 
-                      fontSize: 15, 
-                      height: 1.3
-                    ),
+                  style: TextStyle(
+                      color: isMe
+                          ? Colors.white
+                          : Theme.of(context).textTheme.bodyLarge?.color,
+                      fontSize: 15,
+                      height: 1.3),
                 ),
               ),
             Padding(

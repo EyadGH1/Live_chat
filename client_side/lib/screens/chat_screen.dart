@@ -286,6 +286,13 @@ class _ChatScreenState extends State<ChatScreen> {
                 final msg = messages[index];
                 final bool isMe = msg.senderId == myId;
 
+                // Detect system messages
+                final bool isSystemMessage =
+                    msg.text.contains('left the group') ||
+                        msg.text.contains('added to the group') ||
+                        msg.text.contains('was added to the group') ||
+                        msg.text.contains('were added to the group');
+
                 return MessageBubble(
                   isMe: isMe,
                   message: msg.text,
@@ -295,6 +302,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   imageUrl: msg.imageUrl,
                   time: msg.timestamp,
                   status: msg.status,
+                  isSystemMessage: isSystemMessage,
                   onLongPress:
                       isMe ? () => _showDeleteDialog(context, msg.id) : null,
                 );
