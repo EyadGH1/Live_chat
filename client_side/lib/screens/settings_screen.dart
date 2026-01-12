@@ -9,8 +9,6 @@ import '../services/chat_service.dart';
 import '../models/user.dart';
 import '../theme/app_colors.dart';
 
-// IMPORTANT: Removed 'import dart:io' to prevent Chrome crashes.
-
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -106,7 +104,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        // FIXED: Using Expanded here prevents the 26px RenderFlex overflow.
         title: const Row(
           children: [
             Icon(Icons.settings),
@@ -114,8 +111,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Expanded(
               child: Text(
                 'Profile & Settings',
-                overflow:
-                    TextOverflow.ellipsis, // Adds '...' if text is too wide.
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],

@@ -48,11 +48,11 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
       if (res.statusCode == 200) {
         setState(() {
           message =
-              "✅ Email verified successfully!\nYou can now login to the app.";
+              "Email verified successfully!\nYou can now login to the app.";
         });
       } else {
         setState(() {
-          message = "❌ Verification failed or link expired.";
+          message = "Verification failed or link expired.";
         });
       }
     } catch (e) {

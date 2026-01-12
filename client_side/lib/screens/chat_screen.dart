@@ -451,9 +451,7 @@ class _ChatAppBarTitle extends StatelessWidget {
               Text(
                 chat.name,
                 style: TextStyle(
-                    color: Theme.of(context)
-                        .appBarTheme
-                        .foregroundColor, // ✨ Adaptable
+                    color: Theme.of(context).appBarTheme.foregroundColor,
                     fontSize: 16,
                     fontWeight: FontWeight.bold),
               ),

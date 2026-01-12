@@ -32,7 +32,6 @@ class InputField extends StatelessWidget {
     return TextField(
       controller: controller,
       obscureText: isPassword,
-      // ✨ El color del texto ahora sigue al tema
       style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
       onSubmitted: (_) => onSubmitted?.call(),
       decoration: InputDecoration(

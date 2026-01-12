@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:namer_app/api_config.dart';
@@ -7,12 +6,12 @@ import 'package:namer_app/services/auth_service.dart';
 
 typedef UserId = String;
 
-/// Service responsible for fetching homepage-related data.
-/// This class handles retrieving user chats from the backend.
+// Service responsible for fetching homepage-related data.
+// This class handles retrieving user chats from the backend.
 class HomepageService {
   final AuthService _authService = AuthService();
 
-  /// Fetch all chats for the currently logged-in user.
+  // Fetch all chats for the currently logged-in user.
   Future<List<ChatModel>> getUserChats() async {
     try {
       final user = await _authService.getUser();
@@ -29,8 +28,7 @@ class HomepageService {
         final List<dynamic> jsonList = jsonDecode(response.body);
         return jsonList
             .map(
-              (json) =>
-                  ChatModel.fromJson(json, currentUserId: userId),
+              (json) => ChatModel.fromJson(json, currentUserId: userId),
             )
             .toList();
       } else {
@@ -45,14 +43,13 @@ class HomepageService {
       throw Exception('Connection error: $e');
     }
   }
-  
 
-  /// Build chats endpoint URI
+  // Build chats endpoint URI
   Uri _buildChatsUri(UserId userId) {
     return Uri.parse('${ApiConfig.baseUrl}/chats/$userId');
   }
 
-  /// Decode JSON safely without throwing
+  // Decode JSON safely without throwing
   dynamic _safeDecode(String source) {
     try {
       return jsonDecode(source);
@@ -65,6 +62,6 @@ class HomepageService {
 //Extensions
 
 extension HomepageServiceExtensions on HomepageService {
-  /// Convenience method for checking service availability
+  // Checking service availability
   bool get isReady => true;
 }
