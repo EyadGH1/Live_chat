@@ -102,7 +102,9 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text('New Group',
-            style: TextStyle(color: Theme.of(context).appBarTheme.foregroundColor, fontWeight: FontWeight.bold)),
+            style: TextStyle(
+                color: Theme.of(context).appBarTheme.foregroundColor,
+                fontWeight: FontWeight.bold)),
       ),
       body: _isLoading
           ? const Center(
@@ -183,18 +185,33 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
             ),
             child: Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: AppPrimaryColor,
-                  child: Text(contact.contact.username[0].toUpperCase(),
-                      style: const TextStyle(color: Colors.white)),
-                ),
+                // Profile Picture
+                _buildContactAvatar(contact),
                 const SizedBox(width: 16),
-                Text(contact.contact.username,
-                    style: TextStyle(
-                        color: Theme.of(context).textTheme.titleMedium?.color,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold)),
-                const Spacer(),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        contact.contact.resolvedName,
+                        style: TextStyle(
+                          color: Theme.of(context).textTheme.titleMedium?.color,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      if (contact.contact.displayName != null &&
+                          contact.contact.displayName!.isNotEmpty)
+                        Text(
+                          '@${contact.contact.username}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
                 if (isSelected)
                   const Icon(Icons.check_circle, color: AppPrimaryColor),
               ],
@@ -203,6 +220,35 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
         );
       },
     );
+  }
+
+  Widget _buildContactAvatar(ContactModel contact) {
+    final hasProfilePicture = contact.contact.hasProfilePicture;
+    final username = contact.contact.username;
+
+    if (hasProfilePicture) {
+      return CircleAvatar(
+        radius: 24,
+        backgroundImage: NetworkImage(contact.contact.profilePicture!),
+        backgroundColor: Colors.grey[300],
+        onBackgroundImageError: (_, __) {
+          // Fallback is handled automatically by showing backgroundColor
+        },
+      );
+    } else {
+      return CircleAvatar(
+        radius: 24,
+        backgroundColor: AppPrimaryColor,
+        child: Text(
+          username.isNotEmpty ? username[0].toUpperCase() : '?',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      );
+    }
   }
 
   Widget _buildCreateButton() {
