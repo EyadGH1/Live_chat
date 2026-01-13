@@ -376,6 +376,92 @@ class _ChatAppBarTitle extends StatelessWidget {
   final ChatModel chat;
   const _ChatAppBarTitle({required this.isConnected, required this.chat});
 
+  void _showProfilePicture(
+      BuildContext context, String? imageUrl, String name) {
+    if (imageUrl == null || imageUrl.isEmpty) return;
+
+    showDialog(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(10),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // Close button
+            Positioned(
+              top: 40,
+              right: 20,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white, size: 30),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+            // Profile picture
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: InteractiveViewer(
+                    minScale: 0.5,
+                    maxScale: 4.0,
+                    child: Image.network(
+                      imageUrl,
+                      fit: BoxFit.contain,
+                      loadingBuilder: (context, child, loadingProgress) {
+                        if (loadingProgress == null) return child;
+                        return Container(
+                          width: 300,
+                          height: 300,
+                          alignment: Alignment.center,
+                          child: CircularProgressIndicator(
+                            value: loadingProgress.expectedTotalBytes != null
+                                ? loadingProgress.cumulativeBytesLoaded /
+                                    loadingProgress.expectedTotalBytes!
+                                : null,
+                            color: AppPrimaryColor,
+                          ),
+                        );
+                      },
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        width: 300,
+                        height: 300,
+                        alignment: Alignment.center,
+                        child: const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.broken_image,
+                                size: 64, color: Colors.white54),
+                            SizedBox(height: 16),
+                            Text(
+                              'Failed to load image',
+                              style: TextStyle(color: Colors.white54),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  name,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final chatService = context.watch<ChatService>();
@@ -403,38 +489,34 @@ class _ChatAppBarTitle extends StatelessWidget {
       statusColor = Colors.grey;
     }
 
-    return GestureDetector(
-      onTap: () {
-        if (chat.isGroup) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => GroupInfoScreen(chat: chat),
-            ),
-          );
-        }
-      },
-      child: Row(
-        children: [
-          CircleAvatar(
+    final String? profilePictureUrl =
+        chat.isGroup ? chat.profilePicture : partner?.profilePicture;
+
+    return Row(
+      children: [
+        // Avatar - tappable to show profile picture
+        GestureDetector(
+          onTap: () {
+            if (profilePictureUrl != null && profilePictureUrl.isNotEmpty) {
+              _showProfilePicture(context, profilePictureUrl, chat.name);
+            } else if (chat.isGroup) {
+              // If no profile picture but is group, go to group info
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => GroupInfoScreen(chat: chat),
+                ),
+              );
+            }
+          },
+          child: CircleAvatar(
             radius: 18,
             backgroundColor: AppPrimaryColor,
-            backgroundImage: (chat.isGroup &&
-                    chat.profilePicture != null &&
-                    chat.profilePicture!.isNotEmpty)
-                ? NetworkImage(chat.profilePicture!)
-                : (partner?.profilePicture != null &&
-                        partner!.profilePicture!.isNotEmpty)
-                    ? NetworkImage(partner.profilePicture!)
+            backgroundImage:
+                (profilePictureUrl != null && profilePictureUrl.isNotEmpty)
+                    ? NetworkImage(profilePictureUrl)
                     : null,
-            child: ((chat.isGroup
-                            ? chat.profilePicture
-                            : partner?.profilePicture) ==
-                        null ||
-                    (chat.isGroup
-                            ? chat.profilePicture
-                            : partner?.profilePicture)!
-                        .isEmpty)
+            child: (profilePictureUrl == null || profilePictureUrl.isEmpty)
                 ? Text(
                     chat.name.isNotEmpty ? chat.name[0].toUpperCase() : '?',
                     style: const TextStyle(
@@ -444,39 +526,54 @@ class _ChatAppBarTitle extends StatelessWidget {
                   )
                 : null,
           ),
-          const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                chat.name,
-                style: TextStyle(
-                    color: Theme.of(context).appBarTheme.foregroundColor,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold),
-              ),
-              Row(
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                        shape: BoxShape.circle, color: statusColor),
+        ),
+        const SizedBox(width: 12),
+        // Name and status - tappable only for groups to go to group info
+        Expanded(
+          child: GestureDetector(
+            onTap: () {
+              if (chat.isGroup) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => GroupInfoScreen(chat: chat),
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    statusText,
-                    style: TextStyle(
-                        color: statusColor,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500),
-                  ),
-                ],
-              ),
-            ],
+                );
+              }
+            },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  chat.name,
+                  style: TextStyle(
+                      color: Theme.of(context).appBarTheme.foregroundColor,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold),
+                ),
+                Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                          shape: BoxShape.circle, color: statusColor),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      statusText,
+                      style: TextStyle(
+                          color: statusColor,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
