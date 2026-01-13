@@ -25,44 +25,78 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
 
   Future<void> _updatePhoto() async {
     final picker = ImagePicker();
+
+    // Pick the image
     final XFile? pickedFile =
         await picker.pickImage(source: ImageSource.gallery);
 
     if (pickedFile != null) {
-      setState(() => _isUpdating = true);
-      final chatService = context.read<ChatService>();
+      //Set loading state
+      if (mounted) setState(() => _isUpdating = true);
 
-      final imageUrl = await chatService.uploadImage(XFile(pickedFile.path));
+      try {
+        final chatService = context.read<ChatService>();
 
-      if (imageUrl != null) {
-        final updated = await chatService.updateGroupInfo(_currentChat.id,
-            profilePicture: imageUrl);
+        // Upload the file
+        final imageUrl = await chatService.uploadImage(pickedFile);
 
-        if (mounted && updated != null) {
-          setState(() {
-            _currentChat = updated;
-            _isUpdating = false;
-          });
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Row(
-                children: [
-                  Icon(Icons.check_circle, color: Colors.white),
-                  SizedBox(width: 10),
-                  Text('Group profile picture updated'),
-                ],
-              ),
-              backgroundColor: Colors.green,
-              behavior: SnackBarBehavior.floating,
-              duration: Duration(seconds: 3),
-            ),
+        if (imageUrl != null) {
+          //Update the group information on the server
+          final updated = await chatService.updateGroupInfo(
+            _currentChat.id,
+            profilePicture: imageUrl,
           );
+
+          if (mounted) {
+            if (updated != null) {
+              setState(() {
+                _currentChat = updated;
+                _isUpdating = false;
+              });
+
+              // Success Feedback
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Row(
+                    children: [
+                      Icon(Icons.check_circle, color: Colors.white),
+                      SizedBox(width: 10),
+                      Text('Group profile picture updated'),
+                    ],
+                  ),
+                  backgroundColor: Colors.green,
+                  behavior: SnackBarBehavior.floating,
+                  duration: Duration(seconds: 3),
+                ),
+              );
+            } else {
+              // Server update failed
+              setState(() => _isUpdating = false);
+              _showErrorSnackBar("Failed to update group info.");
+            }
+          }
+        } else {
+          // Upload failed
+          if (mounted) {
+            setState(() => _isUpdating = false);
+            _showErrorSnackBar("Upload failed. Verify server is running.");
+          }
         }
-      } else {
-        setState(() => _isUpdating = false);
+      } catch (e) {
+        // Catch any unexpected errors (network issues, etc.)
+        if (mounted) {
+          setState(() => _isUpdating = false);
+          _showErrorSnackBar("An unexpected error occurred.");
+        }
       }
     }
+  }
+
+// Helper method to keep code clean
+  void _showErrorSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
   }
 
   @override

@@ -637,18 +637,34 @@ class ChatService extends ChangeNotifier {
         Uri.parse('${ApiConfig.baseUrl}/chats/$chatId'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
-          'name': name,
-          'profilePicture': profilePicture,
+          if (name != null) 'name': name,
+          if (profilePicture != null) 'profilePicture': profilePicture,
         }),
       );
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        final index = chats.indexWhere((c) => c.id == chatId);
-        if (index != -1) {
-          chats[index] = ChatModel.fromJson(data, currentUserId: userId);
-          notifyListeners();
-          return chats[index];
+
+        if (data is Map<String, dynamic>) {
+          final index = chats.indexWhere((c) => c.id == chatId);
+          if (index != -1) {
+            chats[index] = ChatModel.fromJson(data, currentUserId: userId);
+            notifyListeners();
+            return chats[index];
+          }
+        } else {
+          // If data is just a String ID, we manually update our local list
+          print("Backend returned a String ID. Updating local state manually.");
+          final index = chats.indexWhere((c) => c.id == chatId);
+          if (index != -1) {
+            // Create a new copy with the updated fields
+            chats[index] = chats[index].copyWith(
+              name: name ?? chats[index].name,
+              profilePicture: profilePicture ?? chats[index].profilePicture,
+            );
+            notifyListeners();
+            return chats[index];
+          }
         }
       }
       return null;
