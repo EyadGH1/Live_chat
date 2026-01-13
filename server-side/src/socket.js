@@ -50,8 +50,6 @@ export const initializeSocket = (io) => {
         }
 
         // Log the state every time someone connects
-        await logActiveSockets(io);
-
         socket.on('join_room', async (roomName) => {
             for (const room of socket.rooms) {
                 if (room !== socket.id && room !== userId) {
