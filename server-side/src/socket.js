@@ -6,7 +6,6 @@ import { ChatMember } from "./models/ChatMember.js";
 const roomDrafts = {};
 const onlineUsers = new Set();
 
-
 const canSendMessage = async (senderId, chatId) => {
     const chat = await Chat.findById(chatId).populate('members');
     if (!chat) return false;
@@ -33,16 +32,25 @@ const canSendMessage = async (senderId, chatId) => {
 
 
 export const initializeSocket = (io) => {
-    io.on('connection', (socket) => {
-        console.log(`User connected: ${socket.id}`);
-
+    io.on('connection', async (socket) => {
         const userId = socket.handshake.query.userId;
+
         if (userId) {
+
+            const existingSockets = await io.in(userId).fetchSockets();
+            for (const s of existingSockets) {
+                if (s.id !== socket.id) {
+                    s.disconnect(true);
+                }
+            }
             socket.userId = userId;
             onlineUsers.add(userId);
             socket.join(userId);
             broadcastStatus(io, userId, true);
         }
+
+        // Log the state every time someone connects
+        await logActiveSockets(io);
 
         socket.on('join_room', async (roomName) => {
             for (const room of socket.rooms) {
@@ -93,6 +101,7 @@ export const initializeSocket = (io) => {
 
                 // getting ids of all users currently activein this specific chat room
                 const activeSocketIdsInRoom = io.sockets.adapter.rooms.get(chatId) || new Set();
+                console.log(activeSocketIdsInRoom);
                 const activeUserIdsInRoom = new Set();
 
                 for (const socketId of activeSocketIdsInRoom) {
@@ -101,6 +110,8 @@ export const initializeSocket = (io) => {
                         activeUserIdsInRoom.add(clientSocket.userId);
                     }
                 }
+
+                console.log(activeUserIdsInRoom);
 
                 const chat = await Chat.findById(chatId);
 
@@ -235,10 +246,13 @@ export const initializeSocket = (io) => {
             io.to(chatId).emit('message_deleted', { messageId });
         });
 
-        socket.on('disconnect', () => {
+        socket.on('disconnect', async () => {
             if (userId) {
-                onlineUsers.delete(userId);
-                broadcastStatus(io, userId, false);
+                const remainingSockets = await io.in(userId).fetchSockets();
+                if (remainingSockets.length === 0) {
+                    onlineUsers.delete(userId);
+                    broadcastStatus(io, userId, false);
+                }
             }
             console.log(`User disconnected: ${socket.id}`);
         });

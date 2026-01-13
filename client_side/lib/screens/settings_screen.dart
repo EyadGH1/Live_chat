@@ -200,9 +200,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             textColor: Theme.of(context).colorScheme.error,
             iconColor: Theme.of(context).colorScheme.error,
             onTap: () async {
+              await AuthService().clearUserData();
               context.read<ChatService>().logout();
               context.read<ContactProvider>().logout();
-              await AuthService().clearUserData();
               if (mounted) {
                 context.go('/login');
               }
