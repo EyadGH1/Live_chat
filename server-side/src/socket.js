@@ -6,6 +6,23 @@ import { ChatMember } from "./models/ChatMember.js";
 const roomDrafts = {};
 const onlineUsers = new Set();
 
+// const logActiveSockets = async (io) => {
+//     const sockets = await io.fetchSockets();
+//     console.log(`\n--- ACTIVE SOCKETS (${sockets.length}) ---`);
+
+//     sockets.forEach((s) => {
+//         // We get the rooms, but remove the socket's own ID from the list
+//         const rooms = Array.from(s.rooms).filter(r => r !== s.id);
+
+//         console.log(`SocketID: ${s.id}`);
+//         console.log(`   └─ UserID: ${s.userId || 'NOT AUTHENTICATED'}`);
+//         console.log(`   └─ Rooms:  ${rooms.length > 0 ? rooms.join(', ') : 'None (Homepage)'}`);
+//     });
+
+//     console.log("-------------------------------------------\n");
+// };
+
+
 const canSendMessage = async (senderId, chatId) => {
     const chat = await Chat.findById(chatId).populate('members');
     if (!chat) return false;
@@ -49,8 +66,9 @@ export const initializeSocket = (io) => {
             broadcastStatus(io, userId, true);
         }
 
+        console.log(`New Connection: ${socket.id} (User: ${userId})`);
         // Log the state every time someone connects
-        await logActiveSockets(io);
+        //await logActiveSockets(io);
 
         socket.on('join_room', async (roomName) => {
             for (const room of socket.rooms) {

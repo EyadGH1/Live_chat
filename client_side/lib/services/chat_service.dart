@@ -371,6 +371,16 @@ class ChatService extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateOrAddChat(ChatModel newChat) {
+    final index = chats.indexWhere((c) => c.id == newChat.id);
+    if (index != -1) {
+      chats[index] = newChat;
+    } else {
+      chats.insert(0, newChat);
+    }
+    notifyListeners();
+  }
+
   void leaveChat(String chatId) {
     activeChatId = null;
     messages.clear();

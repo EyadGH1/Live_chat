@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:namer_app/api_config.dart';
+import 'package:namer_app/models/chat.dart';
 import 'package:namer_app/models/contact.dart';
 import 'package:namer_app/services/auth_service.dart';
 
@@ -141,7 +142,7 @@ class ContactService {
     );
   }
 
-  Future<String> startChatWithContact(String contactId) async {
+  Future<ChatModel> startChatWithContact(String contactId) async {
     try {
       final user = await _authService.getUser();
       if (user == null) throw Exception('User session not found');
@@ -160,11 +161,12 @@ class ContactService {
       final responseBody = jsonDecode(response.body);
 
       if (response.statusCode == 200) {
-        return responseBody['chatId'];
+        final data = jsonDecode(response.body);
+        return ChatModel.fromJson(data, currentUserId: user.id);
       } else if (response.statusCode == 403) {
         throw Exception('Not in your contacts');
       } else {
-        throw Exception(responseBody['message'] ?? 'Failed to start chat');
+        throw Exception(responseBody['message'] ?? 'Failed to start chatt');
       }
     } catch (e) {
       throw Exception('Connection error: $e');

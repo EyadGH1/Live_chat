@@ -107,7 +107,12 @@ export const startChatWithContact = async (req, res) => {
     await session.commitTransaction();
     session.endSession();
 
-    return res.json({ chatId: dmChat._id });
+    const finalChat = await Chat.findById(dmChat._id)
+      .populate('members', 'username displayName profilePicture')
+      .populate('lastMessage')
+      .lean();
+
+    return res.json(finalChat);
   } catch (err) {
     await session.abortTransaction();
     session.endSession();
