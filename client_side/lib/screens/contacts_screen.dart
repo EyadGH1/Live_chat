@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:namer_app/services/chat_service.dart';
 import 'package:namer_app/services/contact_provider.dart';
 import 'package:provider/provider.dart';
 import '../helpers/Input_field.dart';
@@ -77,9 +78,13 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
   Future<void> _startChatWithContact(ContactModel contact) async {
     try {
-      final chatId =
+      final chat =
           await _contactService.startChatWithContact(contact.contact.id);
-      if (mounted) context.push('/home/chat/$chatId');
+      if (mounted) {
+        context.read<ChatService>().updateOrAddChat(chat);
+
+        context.push('/home/chat/${chat.id}');
+      }
     } catch (e) {
       _showSnackBar('Failed to start chat', isError: true);
     }

@@ -55,6 +55,7 @@ class LoginScreenState extends State<LoginScreen> {
         await AuthService().saveUser(user);
 
         if (mounted) {
+          ScaffoldMessenger.of(context).clearSnackBars();
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
                 content: Text('Login Successful!'),
@@ -63,10 +64,12 @@ class LoginScreenState extends State<LoginScreen> {
           context.go("/home");
         }
       } else {
+        final errorData = jsonDecode(response.body);
+        final errorMessage = errorData['message'] ?? 'Login Failed';
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-                content: Text('Login Failed: ${response.body}'),
+                content: Text('Login Failed: $errorMessage'),
                 backgroundColor: Colors.red),
           );
         }
@@ -117,7 +120,11 @@ class LoginScreenState extends State<LoginScreen> {
                 child: Text(
                   'I forgot my password',
                   style: TextStyle(
-                    color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+                    color: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.color
+                        ?.withOpacity(0.7),
                     fontSize: 14,
                     decoration:
                         TextDecoration.underline, // Added teammate's underline
