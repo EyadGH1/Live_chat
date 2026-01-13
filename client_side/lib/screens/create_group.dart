@@ -80,14 +80,14 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
         );
 
     if (mounted) {
-      // Navigate to home and remove all previous routes
-      context.go('/home');
+      // // Navigate to home and remove all previous routes
+      // context.go('/home');
       Navigator.of(context).popUntil((route) => route.isFirst);
 
       setState(() => _isCreating = false);
       if (chatId != null) {
         // Success  Go to the new chat
-        context.pushReplacement('/home/chat/$chatId');
+        context.go('/home/chat/$chatId');
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text("Error creating group")));

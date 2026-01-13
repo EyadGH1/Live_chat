@@ -43,9 +43,14 @@ class ChatService extends ChangeNotifier {
 
   Future<void> init() async {
     if (socket != null) {
+      socket!.disconnect();
       socket!.dispose();
       socket = null;
     }
+
+    userId = null;
+    userName = null;
+    userProfilePic = null;
 
     chats = [];
     messages = [];
@@ -53,19 +58,23 @@ class ChatService extends ChangeNotifier {
     userPresence.clear();
 
     final user = await _authService.getUser();
-    if (user != null) {
-      userId = user.id;
-      userName = (user.displayName != null && user.displayName!.isNotEmpty)
-          ? user.displayName
-          : user.username;
-      userProfilePic = user.profilePicture;
+
+    if (user == null) {
+      print("ChatService: No user found in storage, skipping socket init.");
+      return;
     }
+    userId = user.id;
+    userName = (user.displayName != null && user.displayName!.isNotEmpty)
+        ? user.displayName
+        : user.username;
+    userProfilePic = user.profilePicture;
 
     socket = IO.io(
         ApiConfig.baseUrl,
         IO.OptionBuilder()
             .setTransports(['websocket', 'polling'])
             .setQuery({'userId': userId})
+            .enableForceNew()
             .enableAutoConnect()
             .build());
 
@@ -287,8 +296,14 @@ class ChatService extends ChangeNotifier {
   }
 
   void logout() {
+    socket?.disconnect();
     socket?.dispose();
     socket = null;
+
+    userId = null;
+    userName = null;
+    userProfilePic = null;
+    activeChatId = null;
 
     chats = [];
     messages = [];
@@ -296,8 +311,6 @@ class ChatService extends ChangeNotifier {
     typingUsers.clear();
     userPresence.clear();
     activeChatId = null;
-    otherUserTyping = "";
-    otherUserDraft = "";
 
     notifyListeners();
     print("ChatService state cleared");
@@ -554,23 +567,13 @@ class ChatService extends ChangeNotifier {
 
       if (response.statusCode == 201) {
         final data = jsonDecode(response.body);
-        final String chatId = data['_id'];
 
-        final newChat = ChatModel.fromJson({
-          '_id': chatId,
-          'name': name,
-          'isGroup': true,
-          'members': [
-            user.toJson(),
-          ],
-          'isFavorite': false,
-          'isArchived': false,
-        }, currentUserId: user.id);
+        final newChat = ChatModel.fromJson(data, currentUserId: user.id);
 
         chats.insert(0, newChat);
         notifyListeners();
 
-        return chatId;
+        return newChat.id;
       }
       return null;
     } catch (e) {
@@ -589,7 +592,8 @@ class ChatService extends ChangeNotifier {
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = jsonDecode(response.body);
 
-        final updatedChat = ChatModel.fromJson(data['chat']);
+        final updatedChat =
+            ChatModel.fromJson(data['finalChat'], currentUserId: userId);
 
         final index = chats.indexWhere((c) => c.id == chatId);
 
