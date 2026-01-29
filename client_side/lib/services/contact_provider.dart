@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:namer_app/models/contact.dart';
 import 'package:namer_app/services/contacts_service.dart';
+import 'package:socket_io_client/socket_io_client.dart' as IO;
 
 typedef ContactId = String;
 
@@ -8,12 +9,14 @@ typedef ContactId = String;
 class ContactProvider extends ChangeNotifier {
   final ContactService _contactService = ContactService();
 
+  // Socket reference
+  IO.Socket? socket;
+
   List<ContactModel> _contacts = [];
   List<ContactModel> _pendingRequests = [];
   bool _isLoading = false;
 
   // Public getters
-
   List<ContactModel> get contacts => _contacts;
   List<ContactModel> get pendingRequests => _pendingRequests;
   int get pendingCount => _pendingRequests.length;
@@ -22,9 +25,49 @@ class ContactProvider extends ChangeNotifier {
   bool get hasContacts => _contacts.isNotEmpty;
   bool get hasPendingRequests => _pendingRequests.isNotEmpty;
 
-  // Lifecycle
+  // Set socket from ChatService
+  void setSocket(IO.Socket? newSocket) {
+    socket = newSocket;
+    _setupSocketListeners();
+  }
 
-  /// Called when the app starts
+  // Setup socket listeners
+  void _setupSocketListeners() {
+    if (socket == null) return;
+
+    // Listen for new contact requests
+    socket!.on('contact:request_received', (data) {
+      print('Received contact request: $data');
+      try {
+        final newRequest = ContactModel.fromJson(data);
+        addPendingRequest(newRequest);
+      } catch (e) {
+        print('Error parsing contact request: $e');
+      }
+    });
+
+    // Listen for accepted contact requests
+    socket!.on('contact:request_accepted', (data) {
+      print('Contact request accepted: $data');
+      try {
+        final acceptedContact = ContactModel.fromJson(data);
+
+        // Remove from pending if it was there
+        _pendingRequests.removeWhere((r) => r.id == acceptedContact.id);
+
+        // Add to contacts if not already there
+        if (!_contacts.any((c) => c.contact.id == acceptedContact.contact.id)) {
+          _contacts.insert(0, acceptedContact);
+        }
+
+        notifyListeners();
+      } catch (e) {
+        print('Error parsing accepted contact: $e');
+      }
+    });
+  }
+
+  // Lifecycle
   Future<void> init() async {
     _setLoading(true);
     await Future.wait([
@@ -39,11 +82,11 @@ class ContactProvider extends ChangeNotifier {
     _contacts = [];
     _pendingRequests = [];
     _isLoading = false;
+    socket = null; // Clear socket reference
     notifyListeners();
   }
 
   // Fetch operations
-
   Future<void> fetchContacts() async {
     _contacts = await _contactService.getContacts();
     notifyListeners();
@@ -55,7 +98,6 @@ class ContactProvider extends ChangeNotifier {
   }
 
   // Contact requests
-
   Future<void> sendRequest(String username) async {
     await _contactService.sendContactRequest(username);
   }
@@ -73,7 +115,6 @@ class ContactProvider extends ChangeNotifier {
   }
 
   // Accept / Reject logic
-
   Future<void> acceptRequest(ContactModel request) async {
     await _contactService.acceptRequest(request.contact.id);
     removePendingRequest(request.id);
@@ -86,7 +127,6 @@ class ContactProvider extends ChangeNotifier {
   }
 
   // Contact management
-
   Future<void> deleteContact(ContactId contactId) async {
     await _contactService.deleteContact(contactId);
     _contacts.removeWhere((c) => c.contact.id == contactId);
@@ -117,7 +157,6 @@ class ContactProvider extends ChangeNotifier {
   }
 
   // Internal helpers (safe)
-
   void _setLoading(bool value) {
     _isLoading = value;
     notifyListeners();
@@ -125,7 +164,6 @@ class ContactProvider extends ChangeNotifier {
 }
 
 // Extensions
-
 extension ContactProviderExtensions on ContactProvider {
   // Convenience helper for UI
   bool get isIdle => !isLoading;
