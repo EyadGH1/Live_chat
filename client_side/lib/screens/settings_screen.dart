@@ -191,7 +191,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 30),
 
-          // Username Field (Read-only)
+          // Username Field
           TextField(
             enabled: false,
             decoration: InputDecoration(
@@ -249,7 +249,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 20),
 
-          // Display Name Field (Editable)
+          // Display Name Field
           TextField(
             controller: _nameController,
             decoration: InputDecoration(
@@ -391,7 +391,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
 
-          // Email Display (Read-only)
+          // Email Display
           ListTile(
             leading: const Icon(Icons.email_outlined),
             title: const Text('Email'),
