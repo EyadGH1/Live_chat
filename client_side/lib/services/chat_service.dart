@@ -78,7 +78,12 @@ class ChatService extends ChangeNotifier {
             .enableAutoConnect()
             .build());
 
-    socket!.onConnect((_) => print('Connected to Socket Server'));
+    socket!.onConnect((_) {
+      print('Connected to Socket Server');
+
+      // Share socket with ContactProvider
+      contactProvider.setSocket(socket);
+    });
 
     socket!.on('chat_status', (data) {
       final String chatId = data['chatId'];

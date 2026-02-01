@@ -5,11 +5,10 @@ import 'package:socket_io_client/socket_io_client.dart' as IO;
 
 typedef ContactId = String;
 
-/// Provider responsible for managing contacts and contact requests
 class ContactProvider extends ChangeNotifier {
   final ContactService _contactService = ContactService();
 
-  // Socket reference
+  // Add socket reference
   IO.Socket? socket;
 
   List<ContactModel> _contacts = [];
@@ -25,7 +24,7 @@ class ContactProvider extends ChangeNotifier {
   bool get hasContacts => _contacts.isNotEmpty;
   bool get hasPendingRequests => _pendingRequests.isNotEmpty;
 
-  // Set socket from ChatService
+  // Add method to set socket
   void setSocket(IO.Socket? newSocket) {
     socket = newSocket;
     _setupSocketListeners();
@@ -37,7 +36,6 @@ class ContactProvider extends ChangeNotifier {
 
     // Listen for new contact requests
     socket!.on('contact:request_received', (data) {
-      print('Received contact request: $data');
       try {
         final newRequest = ContactModel.fromJson(data);
         addPendingRequest(newRequest);
@@ -46,16 +44,12 @@ class ContactProvider extends ChangeNotifier {
       }
     });
 
-    // Listen for accepted contact requests
+    // Listen for accepted requests
     socket!.on('contact:request_accepted', (data) {
-      print('Contact request accepted: $data');
       try {
         final acceptedContact = ContactModel.fromJson(data);
-
-        // Remove from pending if it was there
         _pendingRequests.removeWhere((r) => r.id == acceptedContact.id);
 
-        // Add to contacts if not already there
         if (!_contacts.any((c) => c.contact.id == acceptedContact.contact.id)) {
           _contacts.insert(0, acceptedContact);
         }
@@ -63,6 +57,22 @@ class ContactProvider extends ChangeNotifier {
         notifyListeners();
       } catch (e) {
         print('Error parsing accepted contact: $e');
+      }
+    });
+
+    // NEW: Listen for contact deletion
+    socket!.on('contact:deleted', (data) {
+      try {
+        final String deletedByUserId = data['userId'];
+        final String contactId = data['contactId'];
+
+        // Remove from contacts list
+        _contacts.removeWhere((c) => c.contact.id == deletedByUserId);
+        notifyListeners();
+
+        print('Contact removed: $deletedByUserId removed you');
+      } catch (e) {
+        print('Error handling contact deletion: $e');
       }
     });
   }
@@ -82,7 +92,7 @@ class ContactProvider extends ChangeNotifier {
     _contacts = [];
     _pendingRequests = [];
     _isLoading = false;
-    socket = null; // Clear socket reference
+    socket = null;
     notifyListeners();
   }
 
@@ -156,7 +166,7 @@ class ContactProvider extends ChangeNotifier {
     }
   }
 
-  // Internal helpers (safe)
+  // Internal helpers
   void _setLoading(bool value) {
     _isLoading = value;
     notifyListeners();
@@ -165,6 +175,5 @@ class ContactProvider extends ChangeNotifier {
 
 // Extensions
 extension ContactProviderExtensions on ContactProvider {
-  // Convenience helper for UI
   bool get isIdle => !isLoading;
 }
