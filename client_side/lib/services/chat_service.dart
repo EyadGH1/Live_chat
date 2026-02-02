@@ -257,6 +257,53 @@ class ChatService extends ChangeNotifier {
       }
     });
 
+    // Listen for when a chat is created (group creation)
+    socket!.on('chat_created', (data) {
+      print('Chat created event received: $data');
+      try {
+        final newChat = ChatModel.fromJson(data['chat'], currentUserId: userId);
+
+        // Check if chat already exists (creator might already have it)
+        final existingIndex = chats.indexWhere((c) => c.id == newChat.id);
+
+        if (existingIndex == -1) {
+          // Add new chat to the beginning
+          chats.insert(0, newChat);
+          notifyListeners();
+          print('New chat created and added: ${newChat.name}');
+        }
+      } catch (e) {
+        print('Error handling chat_created: $e');
+      }
+    });
+
+    // Listen for when user is added to a group
+    socket!.on('added_to_group', (data) {
+      print('Added to group: $data');
+      try {
+        final newChat = ChatModel.fromJson(data['chat'], currentUserId: userId);
+
+        // Check if chat already exists
+        final existingIndex = chats.indexWhere((c) => c.id == newChat.id);
+
+        if (existingIndex == -1) {
+          // Add new chat to the beginning
+          chats.insert(0, newChat);
+          notifyListeners();
+
+          print('New group chat added: ${newChat.name}');
+        } else {
+          // Update existing chat
+          chats[existingIndex] = newChat;
+          notifyListeners();
+
+          print('Group chat updated: ${newChat.name}');
+        }
+      } catch (e) {
+        print('Error handling added_to_group: $e');
+      }
+    });
+
     socket!.on('messages_seen_update', (data) {
       final String incomingChatId = data['chatId'];
       if (incomingChatId == activeChatId) {
@@ -585,7 +632,17 @@ class ChatService extends ChangeNotifier {
 
         final newChat = ChatModel.fromJson(data, currentUserId: user.id);
 
-        chats.insert(0, newChat);
+        // Check if chat already exists (from socket event)
+        final existingIndex = chats.indexWhere((c) => c.id == newChat.id);
+
+        if (existingIndex == -1) {
+          // Add to beginning of list
+          chats.insert(0, newChat);
+        } else {
+          // Update existing chat
+          chats[existingIndex] = newChat;
+        }
+
         notifyListeners();
 
         return newChat.id;
