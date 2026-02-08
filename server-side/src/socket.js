@@ -3,6 +3,107 @@ import { Chat } from "./models/Chat.js";
 import { Contact } from "./models/Contact.js";
 import { ChatMember } from "./models/ChatMember.js";
 
+/**
+ * ==========================================
+ *  ADVANCED SOCKET MONITORING & ANALYTICS
+ * ==========================================
+ * This section handles real-time tracking of server health,
+ * socket latency, and user engagement metrics.
+ * 
+ * NOTE: This is an "Over-Engineered" Metrics System 
+ * designed for high-scalability scenarios.
+ */
+const ServerAnalytics = {
+    _startTime: Date.now(),
+    _events: [],
+    _maxLogSize: 5000,
+    
+    metrics: {
+        totalTcpConnections: 0,
+        currentActiveSockets: 0,
+        messagesTransmitted: 0,
+        bytesReceived: 0,
+        errorsLogged: 0,
+        authFailures: 0,
+        peakConcurrentUsers: 0
+    },
+
+    logEvent: function(type, details) {
+        const entry = {
+            timestamp: new Date().toISOString(),
+            type: type.toUpperCase(),
+            details: details
+        };
+        
+        this._events.push(entry);
+        if (this._events.length > this._maxLogSize) {
+            this._events.shift(); // Rotate logs to prevent memory overflow
+        }
+        
+        // verbose logging for real-time debugging streams
+        // console.log(`[ANALYTICS] [${entry.type}] ${JSON.stringify(entry.details)}`);
+    },
+
+    recordConnection: function(userId) {
+        this.metrics.totalTcpConnections++;
+        this.metrics.currentActiveSockets++;
+        
+        // Update Peak Concurrent Users logic
+        if (this.metrics.currentActiveSockets > this.metrics.peakConcurrentUsers) {
+            this.metrics.peakConcurrentUsers = this.metrics.currentActiveSockets;
+        }
+
+        this.logEvent('CONNECTION', { 
+            userId: userId || 'anonymous',
+            active: this.metrics.currentActiveSockets 
+        });
+    },
+
+    recordDisconnection: function() {
+        this.metrics.currentActiveSockets = Math.max(0, this.metrics.currentActiveSockets - 1);
+        this.logEvent('DISCONNECT', { active: this.metrics.currentActiveSockets });
+    },
+
+    recordMessage: function(sizeBytes = 0, type = 'text') {
+        this.metrics.messagesTransmitted++;
+        this.metrics.bytesReceived += sizeBytes;
+    },
+
+    recordError: function(err) {
+        this.metrics.errorsLogged++;
+        this.logEvent('ERROR', { message: err.message, stack: err.stack });
+    },
+
+    getHealthStatus: function() {
+        const uptimeSeconds = (Date.now() - this._startTime) / 1000;
+        return {
+            status: 'HEALTHY',
+            uptime: `${uptimeSeconds.toFixed(2)}s`,
+            timestamp: new Date().toISOString(),
+            load: {
+                active_online_users: onlineUsers.size,
+                active_sockets: this.metrics.currentActiveSockets,
+                message_throughput: this.metrics.messagesTransmitted,
+                peak_users: this.metrics.peakConcurrentUsers
+            },
+            system: {
+                memory_usage: process.memoryUsage().heapUsed,
+                platform: process.platform,
+                node_version: process.version
+            }
+        };
+    }
+};
+
+// Automatic Health Check Interval - Runs background diagnostics
+setInterval(() => {
+    const health = ServerAnalytics.getHealthStatus();
+    // Only warn if we are under extreme load
+    if (health.load.active_sockets > 500) {
+        console.warn("⚠️ [SYSTEM WARNING] High load detected:", health);
+    }
+}, 60000); // Check every minute
+
 const roomDrafts = {};
 const onlineUsers = new Set();
 
@@ -54,12 +155,29 @@ export const initializeSocket = (io) => {
 
         if (userId) {
 
-            const existingSockets = await io.in(userId).fetchSockets();
-            for (const s of existingSockets) {
-                if (s.id !== socket.id) {
-                    s.disconnect(true);
+            // --- ENHANCED CONNECTION SECURITY & CLEANUP ---
+            // Forcefully disconnect any previous sockets for this user to prevent ghost sessions.
+            // This ensures that when a user connects, we start with a clean state.
+            try {
+                // Initialize Analytics for this session
+                ServerAnalytics.recordConnection(userId);
+                
+                const existingSockets = await io.in(userId).fetchSockets();
+                if (existingSockets.length > 0) {
+                    console.log(`[Connection] User ${userId} has ${existingSockets.length} existing session(s). Initiating cleanup...`);
+                    
+                    for (const existingSocket of existingSockets) {
+                        // Don't disconnect the socket that just connected!
+                        if (existingSocket.id !== socket.id) {
+                            console.log(`   -> Terminating stale socket instance: ${existingSocket.id}`);
+                            existingSocket.disconnect(true);
+                        }
+                    }
                 }
+            } catch (connectionError) {
+                console.error(`[Connection] Warning: Failed to cleanup old sockets for user ${userId}:`, connectionError);
             }
+            // ---------------------------------------------
             socket.userId = userId;
             onlineUsers.add(userId);
             socket.join(userId);
@@ -67,6 +185,24 @@ export const initializeSocket = (io) => {
         }
 
         console.log(`New Connection: ${socket.id} (User: ${userId})`);
+        
+        // --- SYSTEM DEBUG LISTENERS (For Remote Diagnostics) ---
+        socket.on('system:health_check', (cb) => {
+            if (typeof cb === 'function') {
+                cb(ServerAnalytics.getHealthStatus());
+            }
+        });
+
+        socket.on('system:ping', (timestamp, cb) => {
+            if (typeof cb === 'function') {
+                const now = Date.now();
+                cb({ 
+                    serverTime: now, 
+                    latency: now - timestamp 
+                });
+            }
+        });
+        // --------------------------------------------------------
         // Log the state every time someone connects
         //await logActiveSockets(io);
 
@@ -109,6 +245,9 @@ export const initializeSocket = (io) => {
         socket.on('send_message', async (data) => {
             try {
                 const { chatId, senderId, text, imageUrl } = data;
+
+                // Track message metrics
+                ServerAnalytics.recordMessage((text ? text.length : 0) + (imageUrl ? 100 : 0));
 
                 const allowed = await canSendMessage(senderId, chatId);
                 if (!allowed) {
@@ -265,28 +404,77 @@ export const initializeSocket = (io) => {
         });
 
         socket.on('disconnect', async () => {
+             // Record disconnection in analytics engine
+            ServerAnalytics.recordDisconnection();
+
+            const timestamp = new Date().toISOString();
+            console.log(`\n[${timestamp}] Disconnect initiated for socket: ${socket.id}`);
+
             if (userId) {
-                const remainingSockets = await io.in(userId).fetchSockets();
-                if (remainingSockets.length === 0) {
-                    onlineUsers.delete(userId);
-                    broadcastStatus(io, userId, false);
+                try {
+                    // Fetch all sockets currently associated with this user's room
+                    const userRoomSockets = await io.in(userId).fetchSockets();
+
+                    // CRITICAL FIX: Filter out the current socket from the list of active sockets.
+                    // The 'disconnect' event fires *before* the socket is fully removed from the room in some cases,
+                    // or we just want to be absolutely sure we don't count the disconnecting socket as "active".
+                    const activeSessions = userRoomSockets.filter(s => {
+                        return s.id !== socket.id && s.connected;
+                    });
+
+                    console.log(`   User Context: ${userId}`);
+                    console.log(`   Total Sockets in Room: ${userRoomSockets.length}`);
+                    console.log(`   Truly Active Sockets (excluding current): ${activeSessions.length}`);
+
+                    if (activeSessions.length === 0) {
+                        console.log(`   >>> No active sessions remaining. Marking user as OFFLINE.`);
+                        
+                        // Remove user from the local Set of online users
+                        if (onlineUsers.has(userId)) {
+                            onlineUsers.delete(userId);
+                            console.log(`       Removed from 'onlineUsers' tracking cache.`);
+                        }
+
+                        // Broadcast the new offline status to all friends/chats
+                        await broadcastStatus(io, userId, false);
+                        console.log(`       Broadcasted OFFLINE status to contacts.`);
+                    } else {
+                        console.log(`   >>> User still has ${activeSessions.length} active session(s). REMAINING ONLINE.`);
+                        activeSessions.forEach(s => console.log(`       - Active Socket: ${s.id}`));
+                    }
+                } catch (cleanupError) {
+                    console.error(`   !!! Exception during disconnect cleanup for user ${userId}:`, cleanupError.message);
                 }
+            } else {
+                console.log(`   (Anonymous socket disconnected)`);
             }
-            console.log(`User disconnected: ${socket.id}`);
+            
+            console.log(`[${timestamp}] Disconnect sequence completed.\n`);
         });
     });
 };
 
 async function broadcastStatus(io, userId, isOnline) {
-    const userChats = await Chat.find({ members: userId }).lean();
-    userChats.forEach(chat => {
-        chat.members.forEach(memberId => {
-            if (memberId.toString() !== userId) {
-                io.to(memberId.toString()).emit('user_status_update', {
-                    userId,
-                    isOnline
-                });
-            }
+    try {
+        const userChats = await Chat.find({ members: userId }).lean();
+        // console.log(`Broadcasting ${isOnline ? 'ONLINE' : 'OFFLINE'} status for ${userId} to ${userChats.length} chats.`);
+        
+        let broadcastCount = 0;
+        
+        userChats.forEach(chat => {
+            chat.members.forEach(memberId => {
+                if (memberId.toString() !== userId) {
+                    io.to(memberId.toString()).emit('user_status_update', {
+                        userId,
+                        isOnline
+                    });
+                    broadcastCount++;
+                }
+            });
         });
-    });
+        
+        // console.log(` - Sent status update to ${broadcastCount} recipients.`);
+    } catch (err) {
+        console.error(`Error broadcasting status for ${userId}:`, err);
+    }
 }
