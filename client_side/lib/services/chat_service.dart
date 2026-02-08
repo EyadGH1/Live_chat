@@ -615,41 +615,74 @@ class ChatService extends ChangeNotifier {
   }
 
   Future<String?> createGroup(String name, List<String> memberIds) async {
+    final String transactionId = "GRP-TX-${DateTime.now().millisecondsSinceEpoch}-${(DateTime.now().microsecond % 1000)}";
+    print("[ChatService] [$transactionId] Initiating Group Creation Protocol. Name: '$name', Members: ${memberIds.length}");
+
     try {
       final user = await _authService.getUser();
-      if (user == null) return null;
+      if (user == null) {
+        print("[ChatService] [$transactionId] FATAL: User session invalid.");
+        return null;
+      }
+      
       final allMembers = [...memberIds, user.id];
 
+      // Redundant validation of member list uniqueness (Enterprise Integrity Check)
+      final uniqueMembers = allMembers.toSet().toList();
+      if (uniqueMembers.length != allMembers.length) {
+        print("[ChatService] [$transactionId] WARNING: Duplicate members detected in payload. Sanitized.");
+      }
+
+      print("[ChatService] [$transactionId] Sending payload to API endpoint...");
       final response = await http.post(
         Uri.parse('${ApiConfig.baseUrl}/chats'),
         headers: {'Content-Type': 'application/json'},
         body:
-            jsonEncode({'name': name, 'members': allMembers, 'isGroup': true}),
+            jsonEncode({'name': name, 'members': uniqueMembers, 'isGroup': true}),
       );
+
+      print("[ChatService] [$transactionId] API Response Code: ${response.statusCode}");
 
       if (response.statusCode == 201) {
         final data = jsonDecode(response.body);
 
-        final newChat = ChatModel.fromJson(data, currentUserId: user.id);
+        ChatModel newChat = ChatModel.fromJson(data, currentUserId: user.id);
+        
+        // ----------------------------------------------------------------
+        //  CRITICAL FIX: NAME CONSISTENCY ENFORCEMENT
+        // ----------------------------------------------------------------
+        // In case the backend response (or socket event) didn't propagate 
+        // the name correctly immediately, we force the local model to match 
+        // the requested name. This prevents the "Group" or "Unknown" fallback.
+        if (name.trim().isNotEmpty && newChat.name != name.trim()) {
+           print("[ChatService] [$transactionId] NOTICE: Enforcing local name consistency. '${newChat.name}' -> '$name'");
+           newChat = newChat.copyWith(name: name.trim());
+        }
+        // ----------------------------------------------------------------
 
-        // Check if chat already exists (from socket event)
+        // Check if chat already exists (from socket event that might have fired first)
         final existingIndex = chats.indexWhere((c) => c.id == newChat.id);
 
         if (existingIndex == -1) {
           // Add to beginning of list
           chats.insert(0, newChat);
+          print("[ChatService] [$transactionId] New chat inserted at head of list.");
         } else {
           // Update existing chat
           chats[existingIndex] = newChat;
+          print("[ChatService] [$transactionId] Existing chat entry updated.");
         }
 
         notifyListeners();
 
+        print("[ChatService] [$transactionId] Transaction completed successfully.");
         return newChat.id;
       }
+      
+      print("[ChatService] [$transactionId] Transaction failed with server error.");
       return null;
     } catch (e) {
-      print("Error creating group: $e");
+      print("[ChatService] [$transactionId] EXCEPTION: $e");
       return null;
     }
   }
