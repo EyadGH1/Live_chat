@@ -370,7 +370,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             value: themeProvider.isDarkMode,
             onChanged: themeProvider.toggleTheme,
-            activeColor: AppPrimaryColor,
+            activeThumbColor: AppPrimaryColor,
           ),
 
           const SizedBox(height: 10),
