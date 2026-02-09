@@ -21,6 +21,7 @@ class ChatService extends ChangeNotifier {
 
   List<ChatModel> chats = [];
   List<MessageModel> messages = [];
+  List<MessageModel> pinnedMessages = [];
 
   String? userId;
   String? userName;
@@ -140,7 +141,6 @@ class ChatService extends ChangeNotifier {
     socket?.on('member_left', (data) {
       final String chatId = data['chatId'];
       final String leftUserId = data['userId'];
-      final String userName = data['userName'] ?? 'Someone';
       final systemMessage = data['systemMessage'];
 
       final index = chats.indexWhere((c) => c.id == chatId);
@@ -348,6 +348,52 @@ class ChatService extends ChangeNotifier {
       }
     });
 
+    socket!.on('message_pinned', (data) {
+      final String messageId = data['messageId'];
+      final bool isPinned = data['isPinned'];
+      
+      // Update in main messages list
+      final index = messages.indexWhere((m) => m.id == messageId);
+      if (index != -1) {
+        messages[index].isPinned = isPinned;
+        messages = List.from(messages);
+      }
+
+      // Update pinnedMessages list
+      if (isPinned) {
+        if (!pinnedMessages.any((m) => m.id == messageId)) {
+          // If we have the message in the current list, use it
+          if (index != -1) {
+            pinnedMessages.insert(0, messages[index]);
+          } else {
+            // We might need to fetch it or just wait
+            fetchPinnedMessages(activeChatId ?? '');
+          }
+        }
+      } else {
+        pinnedMessages.removeWhere((m) => m.id == messageId);
+      }
+      
+      pinnedMessages = List.from(pinnedMessages);
+      notifyListeners();
+    });
+
+    socket!.on('chat_status_updated', (data) {
+      final String chatId = data['chatId'];
+      final bool? isPinned = data['isPinned'];
+      final bool? isFavorite = data['isFavorite'];
+      final bool? isArchived = data['isArchived'];
+
+      final index = chats.indexWhere((c) => c.id == chatId);
+      if (index != -1) {
+        if (isPinned != null) chats[index].isPinned = isPinned;
+        if (isFavorite != null) chats[index].isFavorite = isFavorite;
+        if (isArchived != null) chats[index].isArchived = isArchived;
+        _sortChats();
+        notifyListeners();
+      }
+    });
+
     socket!.on('room_presence', (data) {
       (data as Map).forEach((key, value) {
         userPresence[key] = value as bool;
@@ -442,6 +488,7 @@ class ChatService extends ChangeNotifier {
     });
 
     socket?.emit('join_room', chatId);
+    fetchPinnedMessages(chatId);
     notifyListeners();
   }
 
@@ -567,13 +614,13 @@ class ChatService extends ChangeNotifier {
           'image',
           bytes,
           filename: imageFile.name,
-          contentType: MediaType('image', 'jpeg'),
+          contentType: MediaType('image', mimeType),
         ));
       } else {
         request.files.add(await http.MultipartFile.fromPath(
           'image',
           imageFile.path,
-          contentType: MediaType('image', 'jpeg'),
+          contentType: MediaType('image', mimeType),
         ));
       }
 
@@ -633,6 +680,104 @@ class ChatService extends ChangeNotifier {
       }
     } catch (e) {
       print("Error editing message: $e");
+    }
+  }
+
+  Future<void> togglePinnedChat(String chatId, bool pin) async {
+    try {
+      final user = await _authService.getUser();
+      if (user == null) return;
+
+      final response = await http.patch(
+        Uri.parse('${ApiConfig.baseUrl}/chats/$chatId/status'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'userId': user.id, 'isPinned': pin}),
+      );
+
+      if (response.statusCode == 200) {
+        final index = chats.indexWhere((c) => c.id == chatId);
+        if (index != -1) {
+          chats[index].isPinned = pin;
+
+          // Re-sort chats: Pinned first, then by last message/updatedAt
+          _sortChats();
+          notifyListeners();
+        }
+      }
+    } catch (e) {
+      print("Error pinning chat: $e");
+    }
+  }
+
+  void _sortChats() {
+    chats.sort((a, b) {
+      if (a.isPinned != b.isPinned) {
+        return a.isPinned ? -1 : 1;
+      }
+
+      final dateA = a.lastMessage?.createdAt ?? a.updatedAt ?? DateTime(0);
+      final dateB = b.lastMessage?.createdAt ?? b.updatedAt ?? DateTime(0);
+      return dateB.compareTo(dateA);
+    });
+  }
+
+  Future<void> fetchPinnedMessages(String chatId) async {
+    if (chatId.isEmpty) return;
+    try {
+      final response = await http.get(
+        Uri.parse('${ApiConfig.baseUrl}/messages/pinned/$chatId'),
+      );
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        pinnedMessages = data.map((m) => MessageModel.fromJson(m)).toList();
+        notifyListeners();
+      }
+    } catch (e) {
+      print("Error fetching pinned messages: $e");
+    }
+  }
+
+  Future<void> togglePinnedMessage(String chatId, String messageId) async {
+    try {
+      final response = await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/messages/pin/$messageId'),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final bool pinned = data['isPinned'];
+
+        // Update locally immediately for better responsiveness
+        final index = messages.indexWhere((m) => m.id == messageId);
+        if (index != -1) {
+          messages[index].isPinned = pinned;
+          messages = List.from(messages);
+        }
+
+        // Update pinnedMessages list
+        if (pinned) {
+          if (!pinnedMessages.any((m) => m.id == messageId)) {
+            if (index != -1) {
+              pinnedMessages.insert(0, messages[index]);
+            } else {
+              await fetchPinnedMessages(chatId);
+            }
+          }
+        } else {
+          pinnedMessages.removeWhere((m) => m.id == messageId);
+        }
+
+        pinnedMessages = List.from(pinnedMessages);
+        notifyListeners();
+
+        socket?.emit('pin_message', {
+          'chatId': chatId,
+          'messageId': messageId,
+          'isPinned': pinned,
+        });
+      }
+    } catch (e) {
+      print("Error pinning message: $e");
     }
   }
 

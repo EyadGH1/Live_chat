@@ -17,6 +17,7 @@ class ChatModel {
   int unreadCount;
   bool isFavorite;
   bool isArchived;
+  bool isPinned;
 
   ChatModel({
     required this.id,
@@ -31,6 +32,7 @@ class ChatModel {
     this.unreadCount = 0,
     required this.isFavorite,
     required this.isArchived,
+    this.isPinned = false,
   });
 
   factory ChatModel.fromJson(
@@ -90,6 +92,7 @@ class ChatModel {
       unreadCount: json['unreadCount'] ?? 0,
       isFavorite: json['isFavorite'] ?? false,
       isArchived: json['isArchived'] ?? false,
+      isPinned: json['isPinned'] ?? false,
     );
   }
 
@@ -103,11 +106,10 @@ class ChatModel {
       'lastMessage': lastMessage?.toJson(),
       'updatedAt': updatedAt?.toIso8601String(),
       'isFavorite': isFavorite,
+      'isPinned': isPinned,
       'isArchived': isArchived,
     };
   }
-
-
 
   bool get hasUnreadMessages => unreadCount > 0;
   bool get isDirectMessage => !isGroup;
@@ -135,6 +137,7 @@ class ChatModel {
     int? unreadCount,
     bool? isFavorite,
     bool? isArchived,
+    bool? isPinned,
   }) {
     return ChatModel(
       id: id ?? this.id,
@@ -148,6 +151,7 @@ class ChatModel {
       unreadCount: unreadCount ?? this.unreadCount,
       isFavorite: isFavorite ?? this.isFavorite,
       isArchived: isArchived ?? this.isArchived,
+      isPinned: isPinned ?? this.isPinned,
     );
   }
 
@@ -159,12 +163,13 @@ class ChatModel {
       members: const [],
       isFavorite: false,
       isArchived: false,
+      isPinned: false,
     );
   }
 
   @override
   String toString() {
-    return 'ChatModel(id: $id, name: $name, members: ${members.length})';
+    return 'ChatModel(id: $id, name: $name, members: ${members.length}, pinned: $isPinned)';
   }
 
   @override
@@ -176,8 +181,6 @@ class ChatModel {
   @override
   int get hashCode => id.hashCode ^ isGroup.hashCode;
 }
-
-
 
 class LastMessage {
   final MessageId id;
@@ -256,8 +259,6 @@ class LastMessage {
   @override
   int get hashCode => id.hashCode;
 }
-
-
 
 extension ChatModelExtensions on ChatModel {
   bool get hasMembers => members.isNotEmpty;

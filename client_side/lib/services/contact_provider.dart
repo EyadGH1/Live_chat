@@ -73,7 +73,6 @@ class ContactProvider extends ChangeNotifier {
     socket!.on('contact:deleted', (data) {
       try {
         final String deletedByUserId = data['userId'];
-        final String contactId = data['contactId'];
 
         // Remove from contacts list
         _contacts.removeWhere((c) => c.contact.id == deletedByUserId);

@@ -68,14 +68,13 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             ListTile(
               leading: Icon(
-                  chat.isFavorite ? Icons.push_pin : Icons.push_pin_outlined,
+                  chat.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
                   color: Colors.tealAccent),
-              title: Text(chat.isFavorite ? 'Unpin Chat' : 'Pin Chat',
+              title: Text(chat.isPinned ? 'Unpin Chat' : 'Pin Chat',
                   style: TextStyle(
                       color: Theme.of(context).textTheme.bodyLarge?.color)),
               onTap: () {
-                chatService.updateChatStatus(
-                    chat.id, {'isFavorite': !chat.isFavorite});
+                chatService.togglePinnedChat(chat.id, !chat.isPinned);
                 Navigator.pop(context);
               },
             ),
@@ -162,12 +161,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<ChatModel> _getSortedChats(List<ChatModel> chats) {
-    final favorites = chats.where((c) => c.isFavorite).toList();
-    final regular = chats.where((c) => !c.isFavorite).toList();
+    final pinned = chats.where((c) => c.isPinned).toList();
+    final favorites =
+        chats.where((c) => c.isFavorite && !c.isPinned).toList();
+    final regular =
+        chats.where((c) => !c.isFavorite && !c.isPinned).toList();
 
     void sortByDate(List<ChatModel> list) {
       list.sort((a, b) {
-        // Use lastMessage date, or updatedAt, or current time for new chats
         DateTime dateA =
             a.lastMessage?.createdAt ?? a.updatedAt ?? DateTime.now();
         DateTime dateB =
@@ -176,9 +177,10 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     }
 
+    sortByDate(pinned);
     sortByDate(favorites);
     sortByDate(regular);
-    return [...favorites, ...regular];
+    return [...pinned, ...favorites, ...regular];
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
@@ -271,10 +273,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   _showChatOptions(
                                                       context, chat),
                                               onToggleFavorite: () =>
-                                                  chatService.updateChatStatus(
-                                                      chat.id, {
-                                                'isFavorite': !chat.isFavorite
-                                              }),
+                                                  chatService.togglePinnedChat(
+                                                      chat.id, !chat.isPinned),
                                               onToggleArchive: () => chatService
                                                   .updateChatStatus(chat.id, {
                                                 'isArchived': !chat.isArchived

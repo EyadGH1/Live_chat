@@ -90,6 +90,9 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _showOptionsSheet(BuildContext context, MessageModel msg) {
+    final bool isMe =
+        msg.senderId == context.read<ChatService>().userId;
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Theme.of(context).cardColor,
@@ -101,22 +104,47 @@ class _ChatScreenState extends State<ChatScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text("Edit Message"),
+              leading: Icon(
+                  msg.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                  color: Colors.orange),
+              title: Text(msg.isPinned ? "Unpin Message" : "Pin Message"),
               onTap: () {
                 Navigator.pop(context);
-                _showEditDialog(context, msg);
+                final wasPinned = msg.isPinned;
+                context
+                    .read<ChatService>()
+                    .togglePinnedMessage(widget.chatId, msg.id);
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(wasPinned
+                        ? "Message unpinned"
+                        : "Message pinned to top"),
+                    duration: const Duration(seconds: 2),
+                    backgroundColor: Colors.orange,
+                  ),
+                );
               },
             ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: AppErrorColor),
-              title: const Text("Delete Message",
-                  style: TextStyle(color: AppErrorColor)),
-              onTap: () {
-                Navigator.pop(context);
-                _showDeleteDialog(context, msg.id);
-              },
-            ),
+            if (isMe) ...[
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text("Edit Message"),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showEditDialog(context, msg);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline, color: AppErrorColor),
+                title: const Text("Delete Message",
+                    style: TextStyle(color: AppErrorColor)),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showDeleteDialog(context, msg.id);
+                },
+              ),
+            ],
           ],
         ),
       ),
@@ -346,6 +374,71 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       body: Column(
         children: [
+          if (chatService.pinnedMessages.isNotEmpty)
+            InkWell(
+              onTap: () {
+                final msg = chatService.pinnedMessages.first;
+                final index =
+                    chatService.messages.indexWhere((m) => m.id == msg.id);
+                if (index != -1) {
+                  _scrollController.animateTo(
+                    index * 100.0, // Fixed height estimate for simplicity
+                    duration: const Duration(milliseconds: 500),
+                    curve: Curves.easeInOut,
+                  );
+                }
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  border: Border(
+                    bottom: BorderSide(
+                        color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.push_pin, color: Colors.orange, size: 20),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text("Pinned Message",
+                              style: TextStyle(
+                                  color: Colors.orange,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12)),
+                          Text(
+                            chatService.pinnedMessages.first.text.isEmpty
+                                ? "Photo"
+                                : chatService.pinnedMessages.first.text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.color
+                                    ?.withOpacity(0.7),
+                                fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 16),
+                      onPressed: () {
+                        chatService.togglePinnedMessage(
+                            widget.chatId, chatService.pinnedMessages.first.id);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Expanded(
             child: ListView.builder(
               controller: _scrollController,
@@ -380,8 +473,8 @@ class _ChatScreenState extends State<ChatScreen> {
                   status: msg.status,
                   isSystemMessage: isSystemMessage,
                   isEdited: msg.isEdited,
-                  onLongPress:
-                      isMe ? () => _showOptionsSheet(context, msg) : null,
+                  isPinned: msg.isPinned,
+                  onLongPress: () => _showOptionsSheet(context, msg),
                 );
               },
             ),

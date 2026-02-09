@@ -12,6 +12,7 @@ class MessageModel {
   final String rawTimestamp; // For pagination
   String status;
   bool isEdited;
+  bool isPinned;
 
   MessageModel({
     required this.id,
@@ -23,6 +24,7 @@ class MessageModel {
     required this.rawTimestamp,
     required this.status,
     this.isEdited = false,
+    this.isPinned = false,
   });
 
   factory MessageModel.fromJson(Map<String, dynamic> json) {
@@ -47,6 +49,7 @@ class MessageModel {
       imageUrl: (json['imageUrl'] ?? '').toString(),
       status: (json['status'] ?? 'sent').toString(),
       isEdited: json['isEdited'] ?? false,
+      isPinned: json['isPinned'] ?? false,
       rawTimestamp: rawDate,
       timestamp: rawDate.isNotEmpty
           ? DateTime.parse(rawDate)
@@ -68,6 +71,7 @@ class MessageModel {
       'rawTimestamp': rawTimestamp,
       'status': status,
       'isEdited': isEdited,
+      'isPinned': isPinned,
     };
   }
 
@@ -105,6 +109,7 @@ class MessageModel {
     String? rawTimestamp,
     String? status,
     bool? isEdited,
+    bool? isPinned,
   }) {
     return MessageModel(
       id: id ?? this.id,
@@ -116,6 +121,7 @@ class MessageModel {
       rawTimestamp: rawTimestamp ?? this.rawTimestamp,
       status: status ?? this.status,
       isEdited: isEdited ?? this.isEdited,
+      isPinned: isPinned ?? this.isPinned,
     );
   }
 
@@ -130,12 +136,13 @@ class MessageModel {
       rawTimestamp: '',
       status: 'sent',
       isEdited: false,
+      isPinned: false,
     );
   }
 
   @override
   String toString() {
-    return 'MessageModel(id: $id, senderId: $senderId, status: $status, isEdited: $isEdited)';
+    return 'MessageModel(id: $id, senderId: $senderId, status: $status, isEdited: $isEdited, isPinned: $isPinned)';
   }
 
   @override

@@ -11,6 +11,7 @@ class MessageBubble extends StatelessWidget {
   final VoidCallback? onLongPress;
   final bool isSystemMessage;
   final bool isEdited;
+  final bool isPinned;
 
   const MessageBubble({
     super.key,
@@ -23,6 +24,7 @@ class MessageBubble extends StatelessWidget {
     this.onLongPress,
     this.isSystemMessage = false,
     this.isEdited = false,
+    this.isPinned = false,
   });
 
   Widget _buildStatusIcon(String status) {
@@ -93,25 +95,36 @@ class MessageBubble extends StatelessWidget {
                 margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                 constraints: BoxConstraints(
                     maxWidth: MediaQuery.of(context).size.width * 0.7),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Image.network(
-                    imageUrl!,
-                    fit: BoxFit.cover,
-                    loadingBuilder: (context, child, loadingProgress) {
-                      if (loadingProgress == null) return child;
-                      return const Padding(
-                        padding: EdgeInsets.all(20.0),
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      );
-                    },
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      padding: const EdgeInsets.all(20),
-                      color: Colors.grey[800],
-                      child:
-                          const Icon(Icons.broken_image, color: Colors.white54),
+                child: Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.network(
+                        imageUrl!,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return const Padding(
+                            padding: EdgeInsets.all(20.0),
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          );
+                        },
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          padding: const EdgeInsets.all(20),
+                          color: Colors.grey[800],
+                          child: const Icon(Icons.broken_image,
+                              color: Colors.white54),
+                        ),
+                      ),
                     ),
-                  ),
+                    if (isPinned)
+                      const Positioned(
+                        right: 8,
+                        top: 8,
+                        child: Icon(Icons.push_pin,
+                            color: Colors.orange, size: 20),
+                      ),
+                  ],
                 ),
               ),
             if (message.isNotEmpty)
@@ -132,15 +145,42 @@ class MessageBubble extends StatelessWidget {
                     bottomLeft: isMe ? const Radius.circular(16) : Radius.zero,
                     bottomRight: isMe ? Radius.zero : const Radius.circular(16),
                   ),
+                  border: isPinned
+                      ? Border.all(
+                          color: Colors.orange.withOpacity(0.5), width: 1.5)
+                      : null,
+                  boxShadow: isPinned
+                      ? [
+                          BoxShadow(
+                              color: Colors.orange.withOpacity(0.1),
+                              blurRadius: 4,
+                              spreadRadius: 1)
+                        ]
+                      : null,
                 ),
-                child: Text(
-                  message,
-                  style: TextStyle(
-                      color: isMe
-                          ? Colors.white
-                          : Theme.of(context).textTheme.bodyLarge?.color,
-                      fontSize: 15,
-                      height: 1.3),
+                child: Stack(
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.only(
+                          right: isPinned ? 24 : 0, bottom: 4),
+                      child: Text(
+                        message,
+                        style: TextStyle(
+                            color: isMe
+                                ? Colors.white
+                                : Theme.of(context).textTheme.bodyLarge?.color,
+                            fontSize: 15,
+                            height: 1.3),
+                      ),
+                    ),
+                    if (isPinned)
+                      const Positioned(
+                        right: 0,
+                        top: 0,
+                        child: Icon(Icons.push_pin,
+                            color: Colors.orange, size: 14),
+                      ),
+                  ],
                 ),
               ),
             Padding(
@@ -149,6 +189,10 @@ class MessageBubble extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (isPinned) ...[
+                    const Icon(Icons.push_pin, color: Colors.orange, size: 14),
+                    const SizedBox(width: 4),
+                  ],
                   if (isEdited) ...[
                     const Text('edited ',
                         style: TextStyle(

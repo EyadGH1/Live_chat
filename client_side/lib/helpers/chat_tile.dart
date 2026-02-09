@@ -68,7 +68,7 @@ class ChatTile extends StatelessWidget {
       },
       background: _buildSwipeBackground(
         color: Colors.teal.withOpacity(0.8),
-        icon: chat.isFavorite ? Icons.push_pin_outlined : Icons.push_pin,
+        icon: chat.isPinned ? Icons.push_pin_outlined : Icons.push_pin,
         alignment: Alignment.centerLeft,
       ),
       secondaryBackground: _buildSwipeBackground(
@@ -204,8 +204,6 @@ class ChatTile extends StatelessWidget {
                     fontSize: 14),
               ),
             ),
-          if (chat.isFavorite)
-            const Icon(Icons.push_pin, color: Colors.tealAccent, size: 14),
           if (chat.isArchived)
             const Icon(Icons.archive, color: Colors.blue, size: 14),
         ],
@@ -224,7 +222,7 @@ class ChatTile extends StatelessWidget {
             children: [
               IconButton(
                   icon: Icon(
-                      chat.isFavorite ? Icons.push_pin : Icons.push_pin_outlined,
+                      chat.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
                       color: Colors.tealAccent),
                   onPressed: onToggleFavorite),
               IconButton(
@@ -235,6 +233,11 @@ class ChatTile extends StatelessWidget {
                   icon: const Icon(Icons.delete_outline, color: AppErrorColor),
                   onPressed: onDelete),
             ],
+          ),
+        if (chat.isPinned)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 4),
+            child: Icon(Icons.push_pin, color: Colors.tealAccent, size: 16),
           ),
         if (chat.unreadCount > 0)
           Container(
