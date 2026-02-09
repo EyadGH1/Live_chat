@@ -326,6 +326,28 @@ class ChatService extends ChangeNotifier {
       notifyListeners();
     });
 
+    socket!.on('message_edited', (data) {
+      final String messageId = data['messageId'];
+      final String newText = data['text'];
+
+      final index = messages.indexWhere((m) => m.id == messageId);
+      if (index != -1) {
+        messages[index].text = newText;
+        messages[index].isEdited = true;
+        messages = List.from(messages);
+        notifyListeners();
+      }
+
+      // Also update last message in chats list
+      for (var chat in chats) {
+        if (chat.lastMessage?.id == messageId) {
+          chat.lastMessage = chat.lastMessage!.copyWith(text: newText);
+          notifyListeners();
+          break;
+        }
+      }
+    });
+
     socket!.on('room_presence', (data) {
       (data as Map).forEach((key, value) {
         userPresence[key] = value as bool;
@@ -591,6 +613,26 @@ class ChatService extends ChangeNotifier {
       }
     } catch (e) {
       print("Error deleting message: $e");
+    }
+  }
+
+  void editMessage(String messageId, String chatId, String newText) async {
+    try {
+      final response = await http.patch(
+        Uri.parse('${ApiConfig.baseUrl}/messages/$messageId'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'text': newText}),
+      );
+
+      if (response.statusCode == 200) {
+        socket?.emit('edit_message', {
+          'chatId': chatId,
+          'messageId': messageId,
+          'text': newText,
+        });
+      }
+    } catch (e) {
+      print("Error editing message: $e");
     }
   }
 

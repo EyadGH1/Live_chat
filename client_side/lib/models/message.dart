@@ -6,11 +6,12 @@ class MessageModel {
   final MessageId id;
   final UserId senderId;
   final String? senderName;
-  final String text;
+  String text;
   final String imageUrl;
   final String timestamp; // For display
   final String rawTimestamp; // For pagination
   String status;
+  bool isEdited;
 
   MessageModel({
     required this.id,
@@ -21,6 +22,7 @@ class MessageModel {
     required this.timestamp,
     required this.rawTimestamp,
     required this.status,
+    this.isEdited = false,
   });
 
   factory MessageModel.fromJson(Map<String, dynamic> json) {
@@ -44,6 +46,7 @@ class MessageModel {
       text: (json['text'] ?? '').toString(),
       imageUrl: (json['imageUrl'] ?? '').toString(),
       status: (json['status'] ?? 'sent').toString(),
+      isEdited: json['isEdited'] ?? false,
       rawTimestamp: rawDate,
       timestamp: rawDate.isNotEmpty
           ? DateTime.parse(rawDate)
@@ -64,10 +67,9 @@ class MessageModel {
       'timestamp': timestamp,
       'rawTimestamp': rawTimestamp,
       'status': status,
+      'isEdited': isEdited,
     };
   }
-
-  
 
   bool get hasText => text.isNotEmpty;
   bool get hasImage => imageUrl.isNotEmpty;
@@ -93,8 +95,6 @@ class MessageModel {
     return DateTime.now().difference(date).inMinutes < 5;
   }
 
-  
-
   MessageModel copyWith({
     MessageId? id,
     UserId? senderId,
@@ -104,6 +104,7 @@ class MessageModel {
     String? timestamp,
     String? rawTimestamp,
     String? status,
+    bool? isEdited,
   }) {
     return MessageModel(
       id: id ?? this.id,
@@ -114,6 +115,7 @@ class MessageModel {
       timestamp: timestamp ?? this.timestamp,
       rawTimestamp: rawTimestamp ?? this.rawTimestamp,
       status: status ?? this.status,
+      isEdited: isEdited ?? this.isEdited,
     );
   }
 
@@ -127,14 +129,13 @@ class MessageModel {
       timestamp: '',
       rawTimestamp: '',
       status: 'sent',
+      isEdited: false,
     );
   }
 
-  
-
   @override
   String toString() {
-    return 'MessageModel(id: $id, senderId: $senderId, status: $status)';
+    return 'MessageModel(id: $id, senderId: $senderId, status: $status, isEdited: $isEdited)';
   }
 
   @override
@@ -146,8 +147,6 @@ class MessageModel {
   @override
   int get hashCode => id.hashCode;
 }
-
-
 
 extension MessageModelExtensions on MessageModel {
   bool get canRetrySending => status == 'failed';

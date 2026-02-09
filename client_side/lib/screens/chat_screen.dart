@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../helpers/chat_widgets.dart';
 import '../helpers/live_typing_panel.dart';
 import '../models/chat.dart';
+import '../models/message.dart';
 import 'add_members_screen.dart';
 import 'group_info_screen.dart';
 
@@ -86,6 +87,81 @@ class _ChatScreenState extends State<ChatScreen> {
         chatService.sendMessage(widget.chatId, "", imageUrl: imageUrl);
       }
     }
+  }
+
+  void _showOptionsSheet(BuildContext context, MessageModel msg) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text("Edit Message"),
+              onTap: () {
+                Navigator.pop(context);
+                _showEditDialog(context, msg);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: AppErrorColor),
+              title: const Text("Delete Message",
+                  style: TextStyle(color: AppErrorColor)),
+              onTap: () {
+                Navigator.pop(context);
+                _showDeleteDialog(context, msg.id);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showEditDialog(BuildContext context, MessageModel msg) {
+    final TextEditingController editController =
+        TextEditingController(text: msg.text);
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        title: const Text("Edit Message"),
+        content: TextField(
+          controller: editController,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: "Enter new message...",
+          ),
+          maxLines: null,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Cancel", style: TextStyle(color: Colors.grey)),
+          ),
+          TextButton(
+            onPressed: () {
+              final newText = editController.text.trim();
+              if (newText.isNotEmpty && newText != msg.text) {
+                context
+                    .read<ChatService>()
+                    .editMessage(msg.id, widget.chatId, newText);
+              }
+              Navigator.pop(context);
+            },
+            child: const Text("Save",
+                style: TextStyle(
+                    color: AppPrimaryColor, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showDeleteDialog(BuildContext context, String messageId) {
@@ -303,8 +379,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   time: msg.timestamp,
                   status: msg.status,
                   isSystemMessage: isSystemMessage,
+                  isEdited: msg.isEdited,
                   onLongPress:
-                      isMe ? () => _showDeleteDialog(context, msg.id) : null,
+                      isMe ? () => _showOptionsSheet(context, msg) : null,
                 );
               },
             ),

@@ -10,6 +10,7 @@ class MessageBubble extends StatelessWidget {
   final String status;
   final VoidCallback? onLongPress;
   final bool isSystemMessage;
+  final bool isEdited;
 
   const MessageBubble({
     super.key,
@@ -21,6 +22,7 @@ class MessageBubble extends StatelessWidget {
     required this.status,
     this.onLongPress,
     this.isSystemMessage = false,
+    this.isEdited = false,
   });
 
   Widget _buildStatusIcon(String status) {
@@ -147,6 +149,13 @@ class MessageBubble extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (isEdited) ...[
+                    const Text('edited ',
+                        style: TextStyle(
+                            color: Colors.grey,
+                            fontSize: 10,
+                            fontStyle: FontStyle.italic)),
+                  ],
                   Text(time,
                       style: const TextStyle(color: Colors.grey, fontSize: 10)),
                   if (isMe) ...[
