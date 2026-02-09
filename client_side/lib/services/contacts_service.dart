@@ -127,6 +127,38 @@ class ContactService {
     }
   }
 
+  // Fetch requests sent by the current user
+  Future<List<ContactModel>> getSentContactRequests() async {
+    final String fetchId = "FETCH-SENT-${DateTime.now().microsecond}";
+    try {
+      final user = await _authService.getUser();
+      if (user == null) throw Exception('User session not found');
+
+      print("[ContactService] [$fetchId] Fetching sent requests for user: ${user.id}");
+
+      final url =
+          Uri.parse('${ApiConfig.baseUrl}/contacts/sent_requests/${user.id}');
+
+      final response = await http.get(url);
+
+      if (response.statusCode == 200) {
+        final List<dynamic> jsonList = jsonDecode(response.body);
+        
+        // Log count for debugging
+        print("[ContactService] [$fetchId] Parsed ${jsonList.length} sent requests.");
+        
+        return jsonList.map((json) => ContactModel.fromJson(json)).toList();
+      } else {
+        final errorBody = jsonDecode(response.body);
+        print("[ContactService] [$fetchId] Failed to load sent requests. Code: ${response.statusCode}");
+        throw Exception(errorBody['message'] ?? 'Failed to load sent requests');
+      }
+    } catch (e) {
+      print("[ContactService] [$fetchId] Error: $e");
+      throw Exception('Connection error: $e');
+    }
+  }
+
   /// Respond to a contact request
   Future<String> respondToRequest({
     required String requesterId,

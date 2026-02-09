@@ -77,6 +77,27 @@ class _RequestsScreenState extends State<RequestsScreen> {
     }
   }
 
+  Future<void> _handleCancelRequest(
+    ContactProvider provider,
+    ContactModel request,
+  ) async {
+    _setProcessing(request.id, true);
+    try {
+      await provider.cancelSentRequest(request);
+      if (mounted) {
+        _showSnackBar('Request cancelled');
+      }
+    } catch (_) {
+      if (mounted) {
+        _showSnackBar('Failed to cancel request', isError: true);
+      }
+    } finally {
+      if (mounted) {
+        _setProcessing(request.id, false);
+      }
+    }
+  }
+
   // UI helpers
   void _showSnackBar(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -123,37 +144,75 @@ class _RequestsScreenState extends State<RequestsScreen> {
   @override
   Widget build(BuildContext context) {
     final contactProvider = context.watch<ContactProvider>();
-    final List<ContactModel> requests = contactProvider.pendingRequests;
+    final List<ContactModel> receivedRequests = contactProvider.pendingRequests;
+    final List<ContactModel> sentRequests = contactProvider.sentRequests;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Contact Requests',
-          style: TextStyle(fontWeight: FontWeight.bold),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text(
+            'Contact Requests',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          bottom: TabBar(
+            labelColor: AppPrimaryColor,
+            unselectedLabelColor: Colors.grey,
+            indicatorColor: AppPrimaryColor,
+            tabs: [
+              Tab(
+                  text:
+                      'Received ${receivedRequests.isNotEmpty ? "(${receivedRequests.length})" : ""}'),
+              Tab(text: 'Sent'),
+            ],
+          ),
         ),
-      ),
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () => contactProvider.fetchPendingRequests(),
-          child: requests.isEmpty
-              ? _buildEmptyState()
-              : ListView.builder(
-                  padding: const EdgeInsets.all(20),
-                  itemCount: requests.length,
-                  itemBuilder: (context, index) {
-                    final request = requests[index];
-                    return _buildRequestTile(
-                      contactProvider,
-                      request,
-                    );
-                  },
-                ),
+        body: SafeArea(
+          child: TabBarView(
+            children: [
+              // RECEIVED TAB
+              RefreshIndicator(
+                onRefresh: () => contactProvider.fetchPendingRequests(),
+                child: receivedRequests.isEmpty
+                    ? _buildEmptyState("No pending requests", "New requests will show up here")
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(20),
+                        itemCount: receivedRequests.length,
+                        itemBuilder: (context, index) {
+                          final request = receivedRequests[index];
+                          return _buildReceivedRequestTile(
+                            contactProvider,
+                            request,
+                          );
+                        },
+                      ),
+              ),
+
+              // SENT TAB
+              RefreshIndicator(
+                onRefresh: () => contactProvider.fetchSentRequests(),
+                child: sentRequests.isEmpty
+                    ? _buildEmptyState("No sent requests", "Requests you send will appear here")
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(20),
+                        itemCount: sentRequests.length,
+                        itemBuilder: (context, index) {
+                          final request = sentRequests[index];
+                          return _buildSentRequestTile(
+                            contactProvider,
+                            request,
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildRequestTile(
+  Widget _buildReceivedRequestTile(
     ContactProvider provider,
     ContactModel request,
   ) {
@@ -259,7 +318,68 @@ class _RequestsScreenState extends State<RequestsScreen> {
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildSentRequestTile(
+    ContactProvider provider,
+    ContactModel request,
+  ) {
+    final bool isProcessing = _isProcessing(request.id);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.withOpacity(0.3)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _buildProfilePicture(request),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      request.contact.resolvedName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    Text(
+                      'Sent request',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey[500],
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+               if (isProcessing)
+                const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                IconButton(
+                  icon: const Icon(Icons.cancel_outlined, color: Colors.grey),
+                  onPressed: () => _handleCancelRequest(provider, request), 
+                  tooltip: "Cancel Request",
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(String title, String subtitle) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -271,7 +391,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            'No pending requests',
+            title,
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
@@ -280,7 +400,7 @@ class _RequestsScreenState extends State<RequestsScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'New requests will show up here',
+            subtitle,
             style: TextStyle(
               fontSize: 14,
               color: Colors.grey[600],
