@@ -30,6 +30,7 @@ class ChatService extends ChangeNotifier {
 
   Map<String, Map<String, String>> typingUsers = {};
   Map<String, bool> userPresence = {};
+  Map<String, DateTime> userLastSeen = {};
   String otherUserTyping = "";
   String otherUserDraft = "";
 
@@ -245,7 +246,12 @@ class ChatService extends ChangeNotifier {
     });
 
     socket!.on('user_status_update', (data) {
-      userPresence[data['userId']] = data['isOnline'];
+      final String userId = data['userId'];
+      final bool isOnline = data['isOnline'];
+      userPresence[userId] = isOnline;
+      if (data['lastSeen'] != null) {
+        userLastSeen[userId] = DateTime.parse(data['lastSeen']);
+      }
       notifyListeners();
     });
 
@@ -396,7 +402,14 @@ class ChatService extends ChangeNotifier {
 
     socket!.on('room_presence', (data) {
       (data as Map).forEach((key, value) {
-        userPresence[key] = value as bool;
+        if (value is Map) {
+          userPresence[key] = value['isOnline'] ?? false;
+          if (value['lastSeen'] != null) {
+            userLastSeen[key] = DateTime.parse(value['lastSeen']);
+          }
+        } else {
+          userPresence[key] = value as bool;
+        }
       });
       notifyListeners();
     });
@@ -468,6 +481,13 @@ class ChatService extends ChangeNotifier {
 
   void setInitialChats(List<ChatModel> initialChats) {
     chats = initialChats;
+    for (var chat in chats) {
+      for (var member in chat.members) {
+        if (member.lastSeen != null) {
+          userLastSeen[member.id] = member.lastSeen!;
+        }
+      }
+    }
     notifyListeners();
   }
 
@@ -985,7 +1005,13 @@ class ChatService extends ChangeNotifier {
 
       if (response.statusCode == 200) {
         final chatJson = jsonDecode(response.body);
-        return ChatModel.fromJson(chatJson, currentUserId: userId);
+        final chat = ChatModel.fromJson(chatJson, currentUserId: userId);
+        for (var member in chat.members) {
+          if (member.lastSeen != null) {
+            userLastSeen[member.id] = member.lastSeen!;
+          }
+        }
+        return chat;
       } else {
         print('Failed to fetch chat: ${response.statusCode}');
         return null;

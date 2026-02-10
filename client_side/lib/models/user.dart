@@ -8,6 +8,7 @@ class User {
   final String? displayName;
   final String? profilePicture;
   final bool? isVerified;
+  final DateTime? lastSeen;
 
   User({
     required this.id,
@@ -16,6 +17,7 @@ class User {
     this.displayName,
     this.profilePicture,
     this.isVerified,
+    this.lastSeen,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -26,6 +28,9 @@ class User {
       displayName: json['displayName']?.toString(),
       profilePicture: json['profilePicture']?.toString(),
       isVerified: json['isVerified'] as bool?,
+      lastSeen: json['lastSeen'] != null
+          ? DateTime.tryParse(json['lastSeen'].toString())
+          : null,
     );
   }
 
@@ -37,6 +42,7 @@ class User {
       'displayName': displayName,
       'profilePicture': profilePicture,
       if (isVerified != null) 'isVerified': isVerified,
+      if (lastSeen != null) 'lastSeen': lastSeen!.toIso8601String(),
     };
   }
 
@@ -69,6 +75,7 @@ class User {
     String? displayName,
     String? profilePicture,
     bool? isVerified,
+    DateTime? lastSeen,
   }) {
     return User(
       id: id ?? this.id,
@@ -77,6 +84,7 @@ class User {
       displayName: displayName ?? this.displayName,
       profilePicture: profilePicture ?? this.profilePicture,
       isVerified: isVerified ?? this.isVerified,
+      lastSeen: lastSeen ?? this.lastSeen,
     );
   }
 
@@ -92,6 +100,7 @@ class User {
       displayName: null,
       profilePicture: null,
       isVerified: null,
+      lastSeen: null,
     );
   }
 

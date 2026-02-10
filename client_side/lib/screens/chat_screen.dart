@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/chat_service.dart';
 import '../theme/app_colors.dart';
@@ -23,11 +25,17 @@ class _ChatScreenState extends State<ChatScreen> {
   final ScrollController _scrollController = ScrollController();
 
   ChatService? _chatService;
+  Timer? _statusRefreshTimer;
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+
+    // Refresh last seen status every 60 seconds
+    _statusRefreshTimer = Timer.periodic(const Duration(minutes: 1), (timer) {
+      if (mounted) setState(() {});
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final service = context.read<ChatService>();
@@ -54,6 +62,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _statusRefreshTimer?.cancel();
     _scrollController.removeListener(_onScroll);
     _chatService?.leaveChat(widget.chatId);
     _messageController.dispose();
@@ -654,6 +663,28 @@ class _ChatAppBarTitle extends StatelessWidget {
     } else if (!isGroup) {
       statusText = isPartnerOnline ? 'Online' : 'Offline';
       statusColor = isPartnerOnline ? AppSuccessColor : Colors.grey;
+
+      if (!isPartnerOnline && partner != null) {
+        var lastSeen = chatService.userLastSeen[partner.id];
+        if (lastSeen != null) {
+          // Ensure we are comparing local time to local time
+          if (lastSeen.isUtc) {
+            lastSeen = lastSeen.toLocal();
+          }
+          final now = DateTime.now();
+          final diff = now.difference(lastSeen);
+
+          if (diff.inMinutes < 1) {
+            statusText = 'Last seen just now';
+          } else if (diff.inMinutes < 60) {
+            statusText = 'Last seen ${diff.inMinutes}m ago';
+          } else if (diff.inHours < 24) {
+            statusText = 'Last seen ${diff.inHours}h ago';
+          } else {
+            statusText = 'Last seen ${DateFormat('MMM d, HH:mm').format(lastSeen)}';
+          }
+        }
+      }
     } else {
       statusText = '${chat.members.length} members';
       statusColor = Colors.grey;
