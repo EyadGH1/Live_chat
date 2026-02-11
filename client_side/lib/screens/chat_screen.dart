@@ -8,6 +8,7 @@ import '../theme/app_colors.dart';
 import '../helpers/chat_widgets.dart';
 import '../helpers/live_typing_panel.dart';
 import '../models/chat.dart';
+import '../models/user.dart';
 import '../models/message.dart';
 import 'add_members_screen.dart';
 import 'group_info_screen.dart';
@@ -320,6 +321,10 @@ class _ChatScreenState extends State<ChatScreen> {
       },
     );
 
+    final partner = chat.isGroup ? null : chat.getChatPartner(myId);
+    final isBlocked =
+        partner != null && chatService.blockedUsers.contains(partner.id);
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
@@ -491,6 +496,8 @@ class _ChatScreenState extends State<ChatScreen> {
           LiveTypingPanel(typingUsers: chatService.typingUsers),
           if (chat.isMessagingDisabled)
             _buildDisabledBanner(context)
+          else if (isBlocked)
+            _buildBlockedBanner(context, partner, chatService)
           else
             _ChatInputBar(
               controller: _messageController,
@@ -499,6 +506,36 @@ class _ChatScreenState extends State<ChatScreen> {
               onSend: () => _sendMessageAction(chatService),
               onAdd: () => _pickAndSendImage(chatService),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBlockedBanner(
+      BuildContext context, User partner, ChatService chatService) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.block, color: Colors.red, size: 24),
+          const SizedBox(height: 12),
+          Text(
+            "You have blocked this user",
+            style: TextStyle(
+                color: Theme.of(context).textTheme.bodyLarge?.color,
+                fontWeight: FontWeight.bold,
+                fontSize: 14),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () => chatService.unblockUser(partner.id),
+            child: const Text("Unblock to send messages"),
+          ),
         ],
       ),
     );
@@ -733,14 +770,12 @@ class _ChatAppBarTitle extends StatelessWidget {
         Expanded(
           child: GestureDetector(
             onTap: () {
-              if (chat.isGroup) {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => GroupInfoScreen(chat: chat),
-                  ),
-                );
-              }
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => GroupInfoScreen(chat: chat),
+                ),
+              );
             },
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

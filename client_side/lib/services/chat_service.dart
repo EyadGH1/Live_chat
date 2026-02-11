@@ -22,6 +22,7 @@ class ChatService extends ChangeNotifier {
   List<ChatModel> chats = [];
   List<MessageModel> messages = [];
   List<MessageModel> pinnedMessages = [];
+  List<String> blockedUsers = [];
 
   String? userId;
   String? userName;
@@ -85,6 +86,9 @@ class ChatService extends ChangeNotifier {
 
       // Share socket with ContactProvider
       contactProvider.setSocket(socket);
+      
+      // Initial data fetch
+      fetchBlockedUsers();
     });
 
     socket!.on('chat_status', (data) {
@@ -1019,6 +1023,64 @@ class ChatService extends ChangeNotifier {
     } catch (e) {
       print('Error fetching single chat: $e');
       return null;
+    }
+  }
+
+  Future<void> fetchBlockedUsers() async {
+    if (userId == null) return;
+    try {
+      final response = await http.get(
+        Uri.parse('${ApiConfig.baseUrl}/users/blocked/$userId'),
+      );
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        blockedUsers = data.map((u) => u['_id'].toString()).toList();
+        notifyListeners();
+      }
+    } catch (e) {
+      print("Error fetching blocked users: $e");
+    }
+  }
+
+  Future<void> blockUser(String targetUserId) async {
+    if (userId == null) return;
+    try {
+      final response = await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/users/block'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'userId': userId,
+          'targetUserId': targetUserId,
+        }),
+      );
+      if (response.statusCode == 200) {
+        if (!blockedUsers.contains(targetUserId)) {
+          blockedUsers.add(targetUserId);
+          notifyListeners();
+        }
+      }
+    } catch (e) {
+      print("Error blocking user: $e");
+    }
+  }
+
+  Future<void> unblockUser(String targetUserId) async {
+    if (userId == null) return;
+    try {
+      final response = await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/users/unblock'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'userId': userId,
+          'targetUserId': targetUserId,
+        }),
+      );
+      if (response.statusCode == 200) {
+        blockedUsers.remove(targetUserId);
+        notifyListeners();
+      }
+    } catch (e) {
+      print("Error unblocking user: $e");
     }
   }
 }
