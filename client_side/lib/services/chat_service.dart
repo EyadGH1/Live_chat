@@ -81,27 +81,58 @@ class ChatService extends ChangeNotifier {
             .enableAutoConnect()
             .build());
 
-    socket!.onConnect((_) {
-      print('Connected to Socket Server');
+    _setupSecurityAndLifeCycle();
+    _setupMessageHandlers();
+    _setupUserStatusHandlers();
+    _setupChatActionHandlers();
+    _setupContactHandlers();
+  }
 
-      // Share socket with ContactProvider
+  void _setupSecurityAndLifeCycle() {
+    socket!.onConnect((_) {
+      print('[Communication] Secured gateway connection');
       contactProvider.setSocket(socket);
-      
-      // Initial data fetch
       fetchBlockedUsers();
     });
 
     socket!.on('chat_status', (data) {
       final String chatId = data['chatId'];
       final bool isDisabled = data['isMessagingDisabled'];
-
-      final chatIndex = chats.indexWhere((c) => c.id == chatId);
-      if (chatIndex != -1) {
-        chats[chatIndex].isMessagingDisabled = isDisabled;
+      final index = chats.indexWhere((c) => c.id == chatId);
+      if (index != -1) {
+        chats[index].isMessagingDisabled = isDisabled;
         notifyListeners();
       }
     });
 
+    socket!.on('user_block_update', (data) {
+      final String targetId = data['targetUserId'] ?? "";
+      final bool isBlocked = data['isBlocked'] == true;
+      final bool isBlockedByOther = data['isBlockedByOther'] == true;
+
+      if (isBlocked || isBlockedByOther) {
+        userPresence.remove(targetId);
+        userLastSeen.remove(targetId);
+        if (isBlocked && !blockedUsers.contains(targetId)) {
+          blockedUsers.add(targetId);
+        }
+      } else if (isBlocked == false) {
+        blockedUsers.remove(targetId);
+        
+        // Restore presence immediately if provided by server
+        if (data['presence'] != null) {
+          final p = data['presence'];
+          userPresence[targetId] = p['isOnline'] == true;
+          if (p['lastSeen'] != null) {
+            userLastSeen[targetId] = DateTime.parse(p['lastSeen']);
+          }
+        }
+      }
+      notifyListeners();
+    });
+  }
+
+  void _setupMessageHandlers() {
     socket!.on('receive_message', (data) {
       final newMessage = MessageModel.fromJson(data);
       if (data['chatId'] == activeChatId) {
@@ -111,67 +142,9 @@ class ChatService extends ChangeNotifier {
       }
     });
 
-    socket?.on('members_added', (data) {
-      final String chatId = data['chatId'];
-      final List rawMembers = data['newMembers'];
-      final systemMessage = data['systemMessage'];
-
-      final index = chats.indexWhere((c) => c.id == chatId);
-      if (index != -1) {
-        final List<User> newUsers =
-            rawMembers.map((m) => User.fromJson(m)).toList();
-
-        for (var user in newUsers) {
-          if (!chats[index].members.any((m) => m.id == user.id)) {
-            chats[index].members.add(user);
-          }
-        }
-
-        // Update last message with system message
-        if (systemMessage != null) {
-          chats[index].lastMessage = LastMessage.fromJson(systemMessage);
-        }
-
-        // If user is in this chat, add the system message to messages
-        if (activeChatId == chatId && systemMessage != null) {
-          final newMessage = MessageModel.fromJson(systemMessage);
-          messages.insert(0, newMessage);
-          messages = List.from(messages);
-        }
-
-        notifyListeners();
-      }
-    });
-
-    socket?.on('member_left', (data) {
-      final String chatId = data['chatId'];
-      final String leftUserId = data['userId'];
-      final systemMessage = data['systemMessage'];
-
-      final index = chats.indexWhere((c) => c.id == chatId);
-
-      if (index != -1) {
-        chats[index].members.removeWhere((m) => m.id == leftUserId);
-
-        // Update last message with system message
-        if (systemMessage != null) {
-          chats[index].lastMessage = LastMessage.fromJson(systemMessage);
-        }
-
-        // If user is in this chat, add the system message to messages
-        if (activeChatId == chatId && systemMessage != null) {
-          final newMessage = MessageModel.fromJson(systemMessage);
-          messages.insert(0, newMessage);
-          messages = List.from(messages);
-        }
-
-        notifyListeners();
-      }
-    });
-
     socket!.on('receive_message_global', (data) async {
       final String incomingChatId = data['chatId'];
-      final index = chats.indexWhere((c) => c.id == incomingChatId);
+      final int index = chats.indexWhere((c) => c.id == incomingChatId);
 
       if (index != -1) {
         chats[index].lastMessage = LastMessage(
@@ -181,20 +154,14 @@ class ChatService extends ChangeNotifier {
           status: data['status'] ?? 'sent',
           createdAt: DateTime.parse(data['createdAt']),
         );
-
-        // Only increment if the user is not currently inside this chat room
-        if (data['sender'].toString() != userId &&
-            incomingChatId != activeChatId) {
+        if (data['sender'].toString() != userId && incomingChatId != activeChatId) {
           chats[index].unreadCount += 1;
         }
-
         final chatToMove = chats.removeAt(index);
         chats.insert(0, chatToMove);
         notifyListeners();
       } else {
-        // Handling a message for a chat not yet in the list
         final newChat = await fetchSingleChat(incomingChatId);
-
         if (newChat != null) {
           newChat.lastMessage = LastMessage(
             id: data['_id'],
@@ -203,10 +170,7 @@ class ChatService extends ChangeNotifier {
             status: data['status'] ?? 'sent',
             createdAt: DateTime.parse(data['createdAt']),
           );
-
-          // If the new message is for the screen I'm currently on, keep count at 0
           newChat.unreadCount = (incomingChatId == activeChatId) ? 0 : 1;
-
           chats.insert(0, newChat);
           notifyListeners();
         }
@@ -214,47 +178,31 @@ class ChatService extends ChangeNotifier {
     });
 
     socket!.on('current_draft', (data) {
-      final String typingId = data['senderId'] ?? "";
-      final String typingName = data['sender'] ?? "User";
-      final String draft = data['draft'] ?? "";
-      final String profilePicture = data['profilePicture'];
-
-      if (typingId.isNotEmpty && typingId != userId) {
-        if (draft.isEmpty) {
-          typingUsers.remove(typingId);
+      final String id = data['senderId'] ?? "";
+      final String name = data['sender'] ?? "User";
+      if (id.isNotEmpty && id != userId) {
+        if ((data['draft'] ?? "").toString().isEmpty) {
+          typingUsers.remove(id);
         } else {
-          typingUsers[typingId] = {
-            'name': typingName,
-            'draft': draft,
-            'profilePicture': profilePicture
+          typingUsers[id] = {
+            'name': name,
+            'draft': data['draft'],
+            'profilePicture': data['profilePicture']
           };
         }
       }
-
-      otherUserTyping = typingName;
-      otherUserDraft = draft;
+      otherUserTyping = name;
+      otherUserDraft = data['draft'] ?? "";
       notifyListeners();
     });
+  }
 
-    socket!.on('user_profile_updated', (data) {
-      final updatedUser = User.fromJson(data);
-
-      for (var chat in chats) {
-        for (int i = 0; i < chat.members.length; i++) {
-          if (chat.members[i].id == updatedUser.id) {
-            chat.members[i] = updatedUser;
-          }
-        }
-      }
-      notifyListeners();
-    });
-
+  void _setupUserStatusHandlers() {
     socket!.on('user_status_update', (data) {
-      final String userId = data['userId'];
-      final bool isOnline = data['isOnline'];
-      userPresence[userId] = isOnline;
+      final String uId = data['userId'];
+      userPresence[uId] = data['isOnline'];
       if (data['lastSeen'] != null) {
-        userLastSeen[userId] = DateTime.parse(data['lastSeen']);
+        userLastSeen[uId] = DateTime.parse(data['lastSeen']);
       }
       notifyListeners();
     });
@@ -263,143 +211,6 @@ class ChatService extends ChangeNotifier {
       final index = chats.indexWhere((c) => c.id == data['chatId']);
       if (index != -1) {
         chats[index].isTyping = data['isTyping'];
-        notifyListeners();
-      }
-    });
-
-    // Listen for when a chat is created (group creation)
-    socket!.on('chat_created', (data) {
-      print('Chat created event received: $data');
-      try {
-        final newChat = ChatModel.fromJson(data['chat'], currentUserId: userId);
-
-        // Check if chat already exists (creator might already have it)
-        final existingIndex = chats.indexWhere((c) => c.id == newChat.id);
-
-        if (existingIndex == -1) {
-          // Add new chat to the beginning
-          chats.insert(0, newChat);
-          notifyListeners();
-          print('New chat created and added: ${newChat.name}');
-        }
-      } catch (e) {
-        print('Error handling chat_created: $e');
-      }
-    });
-
-    // Listen for when user is added to a group
-    socket!.on('added_to_group', (data) {
-      print('Added to group: $data');
-      try {
-        final newChat = ChatModel.fromJson(data['chat'], currentUserId: userId);
-
-        // Check if chat already exists
-        final existingIndex = chats.indexWhere((c) => c.id == newChat.id);
-
-        if (existingIndex == -1) {
-          // Add new chat to the beginning
-          chats.insert(0, newChat);
-          notifyListeners();
-
-          print('New group chat added: ${newChat.name}');
-        } else {
-          // Update existing chat
-          chats[existingIndex] = newChat;
-          notifyListeners();
-
-          print('Group chat updated: ${newChat.name}');
-        }
-      } catch (e) {
-        print('Error handling added_to_group: $e');
-      }
-    });
-
-    socket!.on('messages_seen_update', (data) {
-      final String incomingChatId = data['chatId'];
-      if (incomingChatId == activeChatId) {
-        for (var msg in messages) {
-          msg.status = 'seen';
-        }
-        messages = List.from(messages);
-      }
-      final chatIndex = chats.indexWhere((c) => c.id == incomingChatId);
-      if (chatIndex != -1 && chats[chatIndex].lastMessage != null) {
-        chats[chatIndex].lastMessage =
-            chats[chatIndex].lastMessage!.copyWith(status: 'seen');
-      }
-      notifyListeners();
-    });
-
-    socket!.on('message_deleted', (data) {
-      messages.removeWhere((m) => m.id == data['messageId']);
-      messages = List.from(messages);
-      notifyListeners();
-    });
-
-    socket!.on('message_edited', (data) {
-      final String messageId = data['messageId'];
-      final String newText = data['text'];
-
-      final index = messages.indexWhere((m) => m.id == messageId);
-      if (index != -1) {
-        messages[index].text = newText;
-        messages[index].isEdited = true;
-        messages = List.from(messages);
-        notifyListeners();
-      }
-
-      // Also update last message in chats list
-      for (var chat in chats) {
-        if (chat.lastMessage?.id == messageId) {
-          chat.lastMessage = chat.lastMessage!.copyWith(text: newText);
-          notifyListeners();
-          break;
-        }
-      }
-    });
-
-    socket!.on('message_pinned', (data) {
-      final String messageId = data['messageId'];
-      final bool isPinned = data['isPinned'];
-      
-      // Update in main messages list
-      final index = messages.indexWhere((m) => m.id == messageId);
-      if (index != -1) {
-        messages[index].isPinned = isPinned;
-        messages = List.from(messages);
-      }
-
-      // Update pinnedMessages list
-      if (isPinned) {
-        if (!pinnedMessages.any((m) => m.id == messageId)) {
-          // If we have the message in the current list, use it
-          if (index != -1) {
-            pinnedMessages.insert(0, messages[index]);
-          } else {
-            // We might need to fetch it or just wait
-            fetchPinnedMessages(activeChatId ?? '');
-          }
-        }
-      } else {
-        pinnedMessages.removeWhere((m) => m.id == messageId);
-      }
-      
-      pinnedMessages = List.from(pinnedMessages);
-      notifyListeners();
-    });
-
-    socket!.on('chat_status_updated', (data) {
-      final String chatId = data['chatId'];
-      final bool? isPinned = data['isPinned'];
-      final bool? isFavorite = data['isFavorite'];
-      final bool? isArchived = data['isArchived'];
-
-      final index = chats.indexWhere((c) => c.id == chatId);
-      if (index != -1) {
-        if (isPinned != null) chats[index].isPinned = isPinned;
-        if (isFavorite != null) chats[index].isFavorite = isFavorite;
-        if (isArchived != null) chats[index].isArchived = isArchived;
-        _sortChats();
         notifyListeners();
       }
     });
@@ -418,18 +229,145 @@ class ChatService extends ChangeNotifier {
       notifyListeners();
     });
 
-    // Contact logic listeners
-    socket?.on('contact:request_received', (data) {
-      print('socket event triggered: contact:request_received');
-      final newRequest = ContactModel.fromJson(data);
-      contactProvider.addPendingRequest(newRequest);
+    socket!.on('user_profile_updated', (data) {
+      final updatedUser = User.fromJson(data);
+      for (var chat in chats) {
+        for (int i = 0; i < chat.members.length; i++) {
+          if (chat.members[i].id == updatedUser.id) {
+            chat.members[i] = updatedUser;
+          }
+        }
+      }
+      notifyListeners();
+    });
+  }
+
+  void _setupChatActionHandlers() {
+    socket!.on('chat_created', (data) {
+      final nc = ChatModel.fromJson(data['chat'], currentUserId: userId);
+      if (!chats.any((c) => c.id == nc.id)) {
+        chats.insert(0, nc);
+        notifyListeners();
+      }
     });
 
-    socket?.on('contact:request_accepted', (data) {
-      print('socket event triggered: contact:request_accepted');
-      final newContact = ContactModel.fromJson(data);
-      contactProvider.addAcceptedContact(newContact);
+    socket!.on('added_to_group', (data) {
+      final nc = ChatModel.fromJson(data['chat'], currentUserId: userId);
+      final idx = chats.indexWhere((c) => c.id == nc.id);
+      if (idx == -1) {
+        chats.insert(0, nc);
+      } else {
+        chats[idx] = nc;
+      }
+      notifyListeners();
     });
+
+    socket!.on('messages_seen_update', (data) {
+      final String cId = data['chatId'];
+      if (cId == activeChatId) {
+        for (var msg in messages) msg.status = 'seen';
+        messages = List.from(messages);
+      }
+      final idx = chats.indexWhere((c) => c.id == cId);
+      if (idx != -1 && chats[idx].lastMessage != null) {
+        chats[idx].lastMessage = chats[idx].lastMessage!.copyWith(status: 'seen');
+      }
+      notifyListeners();
+    });
+
+    socket!.on('message_deleted', (data) {
+      messages.removeWhere((m) => m.id == data['messageId']);
+      messages = List.from(messages);
+      notifyListeners();
+    });
+
+    socket!.on('message_edited', (data) {
+      final String mId = data['messageId'];
+      final String txt = data['text'];
+      final idx = messages.indexWhere((m) => m.id == mId);
+      if (idx != -1) {
+        messages[idx].text = txt;
+        messages[idx].isEdited = true;
+        messages = List.from(messages);
+      }
+      for (var c in chats) {
+        if (c.lastMessage?.id == mId) {
+          c.lastMessage = c.lastMessage!.copyWith(text: txt);
+          break;
+        }
+      }
+      notifyListeners();
+    });
+
+    socket!.on('message_pinned', (data) {
+      final String mId = data['messageId'];
+      final bool pinned = data['isPinned'];
+      final idx = messages.indexWhere((m) => m.id == mId);
+      if (idx != -1) {
+        messages[idx].isPinned = pinned;
+        messages = List.from(messages);
+      }
+      if (pinned) {
+        if (!pinnedMessages.any((m) => m.id == mId)) {
+          if (idx != -1) pinnedMessages.insert(0, messages[idx]);
+          else fetchPinnedMessages(activeChatId ?? '');
+        }
+      } else {
+        pinnedMessages.removeWhere((m) => m.id == mId);
+      }
+      pinnedMessages = List.from(pinnedMessages);
+      notifyListeners();
+    });
+
+    socket!.on('chat_status_updated', (data) {
+      final String cId = data['chatId'];
+      final idx = chats.indexWhere((c) => c.id == cId);
+      if (idx != -1) {
+        if (data['isPinned'] != null) chats[idx].isPinned = data['isPinned'];
+        if (data['isFavorite'] != null) chats[idx].isFavorite = data['isFavorite'];
+        if (data['isArchived'] != null) chats[idx].isArchived = data['isArchived'];
+        _sortChats();
+        notifyListeners();
+      }
+    });
+
+    socket?.on('members_added', (data) {
+      final String chId = data['chatId'];
+      final sysMsg = data['systemMessage'];
+      final idx = chats.indexWhere((c) => c.id == chId);
+      if (idx != -1) {
+        final List<User> users = (data['newMembers'] as List).map((m) => User.fromJson(m)).toList();
+        for (var u in users) {
+          if (!chats[idx].members.any((m) => m.id == u.id)) chats[idx].members.add(u);
+        }
+        if (sysMsg != null) chats[idx].lastMessage = LastMessage.fromJson(sysMsg);
+        if (activeChatId == chId && sysMsg != null) {
+          messages.insert(0, MessageModel.fromJson(sysMsg));
+          messages = List.from(messages);
+        }
+        notifyListeners();
+      }
+    });
+
+    socket?.on('member_left', (data) {
+      final String chId = data['chatId'];
+      final sysMsg = data['systemMessage'];
+      final idx = chats.indexWhere((c) => c.id == chId);
+      if (idx != -1) {
+        chats[idx].members.removeWhere((m) => m.id == data['userId']);
+        if (sysMsg != null) chats[idx].lastMessage = LastMessage.fromJson(sysMsg);
+        if (activeChatId == chId && sysMsg != null) {
+          messages.insert(0, MessageModel.fromJson(sysMsg));
+          messages = List.from(messages);
+        }
+        notifyListeners();
+      }
+    });
+  }
+
+  void _setupContactHandlers() {
+    socket?.on('contact:request_received', (data) => contactProvider.addPendingRequest(ContactModel.fromJson(data)));
+    socket?.on('contact:request_accepted', (data) => contactProvider.addAcceptedContact(ContactModel.fromJson(data)));
   }
 
   void logout() {
