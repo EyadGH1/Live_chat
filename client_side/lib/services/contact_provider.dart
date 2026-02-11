@@ -20,8 +20,9 @@ class ContactProvider extends ChangeNotifier {
   List<ContactModel> get contacts => _contacts;
   List<ContactModel> get pendingRequests => _pendingRequests;
   List<ContactModel> get sentRequests => _sentRequests;
-  
+
   int get pendingCount => _pendingRequests.length;
+  int get sentCount => _sentRequests.length;
   bool get isLoading => _isLoading;
 
   bool get hasContacts => _contacts.isNotEmpty;
@@ -53,11 +54,12 @@ class ContactProvider extends ChangeNotifier {
       try {
         final acceptedContact = ContactModel.fromJson(data);
         _pendingRequests.removeWhere((r) => r.id == acceptedContact.id);
-        
+
         // Also remove from sent requests if present (e.g. if the other person accepted MY request)
         // Wait, if they accept, I get 'contact:request_accepted' too?
         // Yes, verify server code.
-        _sentRequests.removeWhere((r) => r.contact.id == acceptedContact.contact.id);
+        _sentRequests
+            .removeWhere((r) => r.contact.id == acceptedContact.contact.id);
 
         if (!_contacts.any((c) => c.contact.id == acceptedContact.contact.id)) {
           _contacts.insert(0, acceptedContact);
@@ -76,11 +78,11 @@ class ContactProvider extends ChangeNotifier {
 
         // Remove from contacts list
         _contacts.removeWhere((c) => c.contact.id == deletedByUserId);
-        
+
         // Also clean up requests if any
         _pendingRequests.removeWhere((r) => r.contact.id == deletedByUserId);
         _sentRequests.removeWhere((r) => r.contact.id == deletedByUserId);
-        
+
         notifyListeners();
 
         print('Contact removed: $deletedByUserId removed you');
@@ -149,13 +151,13 @@ class ContactProvider extends ChangeNotifier {
     _pendingRequests.removeWhere((r) => r.id == requestId);
     notifyListeners();
   }
-  
+
   // Cancel a sent request
   Future<void> cancelSentRequest(ContactModel request) async {
-      // Deleting the contact record deletes the request
-      await _contactService.deleteContact(request.contact.id);
-      _sentRequests.removeWhere((r) => r.id == request.id);
-      notifyListeners();
+    // Deleting the contact record deletes the request
+    await _contactService.deleteContact(request.contact.id);
+    _sentRequests.removeWhere((r) => r.id == request.id);
+    notifyListeners();
   }
 
   // Accept / Reject logic
