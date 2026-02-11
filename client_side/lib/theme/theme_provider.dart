@@ -10,34 +10,46 @@ class ThemeProvider extends ChangeNotifier {
   );
 
   ThemeMode _themeMode = ThemeMode.dark;
+  bool _isInitialized = false;
 
   ThemeProvider() {
-    _loadTheme();
+    _init();
   }
 
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
+  bool get isInitialized => _isInitialized;
 
-  Future<void> _loadTheme() async {
+  Future<void> _init() async {
     try {
-      final savedTheme = await _storage.read(key: 'theme_mode');
-      if (savedTheme != null) {
-        _themeMode = savedTheme == 'light' ? ThemeMode.light : ThemeMode.dark;
-        notifyListeners();
+      final saved = await _storage.read(key: 'theme_mode');
+      if (saved != null) {
+        _themeMode = saved == 'light' ? ThemeMode.light : ThemeMode.dark;
       }
+      _isInitialized = true;
+      notifyListeners();
     } catch (e) {
-      debugPrint("Error loading theme: $e");
+      debugPrint("[Theme] Init failed: $e");
+      _isInitialized = true;
+      notifyListeners();
     }
   }
 
-  void toggleTheme(bool isDark) async {
-    _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
+  /// Toggles the application theme between light and dark.
+  /// 
+  /// Optimization: notifyListeners() is called immediately without awaiting
+  /// storage persistent, ensuring the UI swap is perceived as instantaneous.
+  void toggleTheme(bool isDark) {
+    final nextMode = isDark ? ThemeMode.dark : ThemeMode.light;
+    if (_themeMode == nextMode) return;
+
+    _themeMode = nextMode;
     notifyListeners(); 
-    
-    try {
-      await _storage.write(key: 'theme_mode', value: isDark ? 'dark' : 'light');
-    } catch (e) {
-      debugPrint("Error saving theme: $e");
-    }
+
+    // Optimized persistent: wait for UI to settle before disk I/O
+    Future.delayed(const Duration(milliseconds: 500), () {
+      _storage.write(key: 'theme_mode', value: isDark ? 'dark' : 'light')
+          .catchError((e) => debugPrint("[Theme] Sync error: $e"));
+    });
   }
 }

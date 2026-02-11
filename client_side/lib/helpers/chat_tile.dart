@@ -45,14 +45,16 @@ class ChatTile extends StatelessWidget {
     final bool isLargeScreen = MediaQuery.of(context).size.width > 500;
     final lastMsg = chat.lastMessage;
 
-    final chatService = context.watch<ChatService>();
-    final myId = chatService.userId ?? '';
+    // Use read for static ID to avoid redundant rebuilding on service updates
+    final myId = context.read<ChatService>().userId ?? '';
+    
+    // Specifically watch only presence for this specific user to isolate rebuilds
     bool isOnline = false;
-
     if (!chat.isGroup) {
       final partner = chat.getChatPartner(myId);
       if (partner != null) {
-        isOnline = chatService.userPresence[partner.id] ?? false;
+        isOnline = context.select<ChatService, bool>(
+            (s) => s.userPresence[partner.id] ?? false);
       }
     }
 
@@ -80,16 +82,10 @@ class ChatTile extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
           color: chat.unreadCount > 0
-              ? AppPrimaryColor.withOpacity(0.1)
+              ? const Color(0x1A8A2BE2)
               : Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          // Removed shadow for high-speed browser performance
         ),
         child: ListTile(
           onTap: onTap,
@@ -170,8 +166,7 @@ class ChatTile extends StatelessWidget {
                 color: Theme.of(context)
                     .textTheme
                     .bodySmall
-                    ?.color
-                    ?.withOpacity(0.5),
+                    ?.color,
                 fontSize: 12),
           ),
       ],
@@ -199,8 +194,7 @@ class ChatTile extends StatelessWidget {
                     color: Theme.of(context)
                         .textTheme
                         .bodyMedium
-                        ?.color
-                        ?.withOpacity(0.6),
+                        ?.color,
                     fontSize: 14),
               ),
             ),

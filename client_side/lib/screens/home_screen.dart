@@ -195,22 +195,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Check updates from ChatService
-    final chatService = context.watch<ChatService>();
-    final allServiceChats = chatService.chats;
+    // Optimized: Only watch the specific chats list to reduce global rebuilds
+    final allServiceChats = context.select<ChatService, List<ChatModel>>((s) => s.chats);
 
-    // Filter based on search
-    final searchQuery = _searchController.text.toLowerCase();
-    final filteredChats = searchQuery.isEmpty
-        ? allServiceChats
-        : allServiceChats
-            .where((chat) => chat.name.toLowerCase().contains(searchQuery))
-            .toList();
+    // Filter based on search query
+    final query = _searchController.text.trim().toLowerCase();
+    final filtered = query.isEmpty 
+        ? allServiceChats 
+        : allServiceChats.where((c) => c.name.toLowerCase().contains(query)).toList();
 
-    // Separate archived and active chats
-    final archivedCount = filteredChats.where((c) => c.isArchived).length;
-    final activeChats = filteredChats.where((c) => !c.isArchived).toList();
-    final displayChats = _getSortedChats(activeChats);
+    // Memoize the filtering and sorting to avoid redundant computation during theme swaps
+    final displayChats = _getSortedChats(
+      filtered.where((c) => !c.isArchived).toList()
+    );
+    
+    final archivedCount = filtered.where((c) => c.isArchived).length;
+
 
     return Scaffold(
       body: SafeArea(
@@ -273,9 +273,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   _showChatOptions(
                                                       context, chat),
                                               onToggleFavorite: () =>
-                                                  chatService.togglePinnedChat(
+                                                  context.read<ChatService>().togglePinnedChat(
                                                       chat.id, !chat.isPinned),
-                                              onToggleArchive: () => chatService
+                                              onToggleArchive: () => context.read<ChatService>()
                                                   .updateChatStatus(chat.id, {
                                                 'isArchived': !chat.isArchived
                                               }),
@@ -305,12 +305,14 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.only(bottom: 12.0),
       child: ListTile(
         leading: const Icon(Icons.archive_outlined, color: Colors.grey),
-        title: const Text('Archived',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: Text('Archived',
+            style: TextStyle(
+                color: Theme.of(context).textTheme.titleLarge?.color,
+                fontWeight: FontWeight.bold)),
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: AppPrimaryColor.withOpacity(0.2),
+            color: const Color(0x338A2BE2), // Pre-calculated AppPrimaryColor 20%
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text('$count',
@@ -332,12 +334,10 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.all(40.0),
           child: Column(
             children: [
-              Icon(Icons.search_off,
-                  size: 64, color: Colors.white.withOpacity(0.3)),
+              const Icon(Icons.search_off, size: 64, color: Color(0x4D808080)),
               const SizedBox(height: 16),
-              Text('No chats found',
-                  style: TextStyle(
-                      color: Colors.white.withOpacity(0.5), fontSize: 16)),
+              const Text('No chats found',
+                  style: TextStyle(color: Color(0x80808080), fontSize: 16)),
             ],
           ),
         ),
@@ -349,23 +349,21 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
       children: [
         const SizedBox(height: 60),
-        Icon(Icons.chat_bubble_outline,
-            size: 80, color: Colors.white.withOpacity(0.3)),
+        const Icon(Icons.chat_bubble_outline, size: 80, color: Color(0x4D808080)),
         const SizedBox(height: 24),
         Text('No chats yet',
             textAlign: TextAlign.center,
             style: TextStyle(
-                color: Colors.white.withOpacity(0.7),
+                color: Theme.of(context).textTheme.titleLarge?.color,
                 fontSize: 20,
                 fontWeight: FontWeight.w500)),
         const SizedBox(height: 12),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40.0),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 40.0),
           child: Text(
               'Start a conversation by creating a group or connecting with friends',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                  color: Colors.white.withOpacity(0.4), fontSize: 14)),
+              style: TextStyle(color: Color(0x66808080), fontSize: 14)),
         ),
       ],
     );

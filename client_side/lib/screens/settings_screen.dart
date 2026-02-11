@@ -96,7 +96,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = context.watch<ThemeProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Determine what name to display
@@ -354,23 +353,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
 
           // Dark Mode Toggle
-          SwitchListTile(
-            title: const Text('Dark Mode'),
-            subtitle: Text(
-              themeProvider.isDarkMode
-                  ? 'Dark theme enabled'
-                  : 'Light theme enabled',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey[600],
-              ),
-            ),
-            secondary: Icon(
-              themeProvider.isDarkMode ? Icons.dark_mode : Icons.light_mode,
-            ),
-            value: themeProvider.isDarkMode,
-            onChanged: themeProvider.toggleTheme,
-            activeThumbColor: AppPrimaryColor,
+          Selector<ThemeProvider, bool>(
+            selector: (_, provider) => provider.isDarkMode,
+            builder: (context, isDark, _) {
+              return SwitchListTile(
+                title: const Text('Dark Mode'),
+                subtitle: Text(
+                  isDark ? 'Dark theme enabled' : 'Light theme enabled',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey[600],
+                  ),
+                ),
+                secondary: Icon(
+                  isDark ? Icons.dark_mode : Icons.light_mode,
+                ),
+                value: isDark,
+                onChanged: (val) => context.read<ThemeProvider>().toggleTheme(val),
+                activeThumbColor: AppPrimaryColor,
+              );
+            },
           ),
 
           const SizedBox(height: 10),
