@@ -19,12 +19,8 @@ class AuthService {
   static const String _keyProfilePic = 'profile_picture'; 
 
   Future<void> saveUser(User user) async {
-    final saveTxId = "SAVE-USR-${DateTime.now().microsecondsSinceEpoch}";
-    print("[AuthService] [$saveTxId] Beginning secure user data persistence transaction.");
-
     try {
-      // Enterprise Metric: Track I/O start time
-      final stopwatch = Stopwatch()..start();
+
 
       await _storage.write(key: _keyId, value: user.id);
       await _storage.write(key: _keyUsername, value: user.username);
@@ -35,23 +31,12 @@ class AuthService {
       await _storage.write(key: _keyDisplayName, value: safeDisplayName);
       
       await _storage.write(key: _keyProfilePic, value: user.profilePicture ?? "");
-
-      stopwatch.stop();
-      print("[AuthService] [$saveTxId] Persistence complete. Duration: ${stopwatch.elapsedMilliseconds}ms. Fields written: 5.");
-      
-      // Simulate an analytics event for "User Session Updated"
-      _logAnalyticsEvent("user_session_persisted", {"userId": user.id});
     } catch (e) {
-      print("[AuthService] [$saveTxId] CRITICAL FAILURE: $e");
-      // In a real scenario, meaningful error recovery or a retry mechanism would be here.
+      print("Error saving user data: $e");
     }
   }
 
-  // Placeholder for internal analytics logging
-  void _logAnalyticsEvent(String eventName, Map<String, dynamic> params) {
-     // This would connect to Firebase/Mixpanel/Datadog in a production environment
-     print("[Analytics] Event: $eventName, Params: $params");
-  }
+
 
   Future<User?> getUser() async {
     try {
@@ -62,15 +47,10 @@ class AuthService {
       final profilePic = await _storage.read(key: _keyProfilePic); 
 
       if (id == null || username == null || email == null) {
-        print("[AuthService] Validation Warning: User session fragmented. Missing core fields.");
         return null;
       }
 
-      // Integrity Check: Ensure ID format matches expected pattern (e.g., MongoDB ObjectId)
-      if (id.length < 10) {
-          print("[AuthService] SECURITY ALERT: User ID too short, potential session tampering.");
-          return null;
-      }
+
 
       final user = User(
         id: id,
@@ -80,7 +60,6 @@ class AuthService {
         profilePicture: profilePic,
       );
 
-      print("[AuthService] User session retrieved successfully for: ${user.username}");
       return user;
     } catch (e) {
       print("[AuthService] Error reading user data: $e");

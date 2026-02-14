@@ -17,6 +17,16 @@ class RequestsScreen extends StatefulWidget {
 class _RequestsScreenState extends State<RequestsScreen> {
   final Set<RequestId> _processingIds = {};
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final provider = context.read<ContactProvider>();
+      provider.fetchPendingRequests();
+      provider.fetchSentRequests();
+    });
+  }
+
   // Processing helpers
 
   void _setProcessing(RequestId id, bool processing) {

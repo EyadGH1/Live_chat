@@ -112,7 +112,8 @@ class LoginScreenState extends State<LoginScreen> {
               isPassword: true,
             ),
 
-            //Forgot Password
+            const SizedBox(height: 20),
+
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
@@ -159,7 +160,7 @@ class LoginScreenState extends State<LoginScreen> {
   }
 }
 
-// helper widget
+
 class _ForgotPasswordButton extends StatelessWidget {
   const _ForgotPasswordButton();
 

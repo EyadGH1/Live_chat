@@ -45,10 +45,8 @@ class ChatTile extends StatelessWidget {
     final bool isLargeScreen = MediaQuery.of(context).size.width > 500;
     final lastMsg = chat.lastMessage;
 
-    // Use read for static ID to avoid redundant rebuilding on service updates
     final myId = context.read<ChatService>().userId ?? '';
     
-    // Specifically watch only presence for this specific user to isolate rebuilds
     bool isOnline = false;
     if (!chat.isGroup) {
       final partner = chat.getChatPartner(myId);
@@ -85,7 +83,6 @@ class ChatTile extends StatelessWidget {
               ? const Color(0x1A8A2BE2)
               : Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(16),
-          // Removed shadow for high-speed browser performance
         ),
         child: ListTile(
           onTap: onTap,

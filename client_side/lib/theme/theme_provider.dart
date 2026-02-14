@@ -35,21 +35,17 @@ class ThemeProvider extends ChangeNotifier {
     }
   }
 
-  /// Toggles the application theme between light and dark.
-  /// 
-  /// Optimization: notifyListeners() is called immediately without awaiting
-  /// storage persistent, ensuring the UI swap is perceived as instantaneous.
-  void toggleTheme(bool isDark) {
+  Future<void> toggleTheme(bool isDark) async {
     final nextMode = isDark ? ThemeMode.dark : ThemeMode.light;
     if (_themeMode == nextMode) return;
 
     _themeMode = nextMode;
-    notifyListeners(); 
+    notifyListeners();
 
-    // Optimized persistent: wait for UI to settle before disk I/O
-    Future.delayed(const Duration(milliseconds: 500), () {
-      _storage.write(key: 'theme_mode', value: isDark ? 'dark' : 'light')
-          .catchError((e) => debugPrint("[Theme] Sync error: $e"));
-    });
+    try {
+      await _storage.write(key: 'theme_mode', value: isDark ? 'dark' : 'light');
+    } catch (e) {
+      debugPrint("Theme persistence error: $e");
+    }
   }
 }

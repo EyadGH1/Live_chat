@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:namer_app/theme/app_colors.dart';
+import 'package:audioplayers/audioplayers.dart';
+import '../theme/app_colors.dart';
 
 class MessageBubble extends StatelessWidget {
   final bool isMe;
   final String message;
   final String? senderName;
   final String? imageUrl;
+  final String? audioUrl; // Add audioUrl
   final String time;
   final String status;
   final VoidCallback? onLongPress;
@@ -19,6 +21,7 @@ class MessageBubble extends StatelessWidget {
     required this.message,
     this.senderName,
     this.imageUrl,
+    this.audioUrl, // Add to constructor
     required this.time,
     required this.status,
     this.onLongPress,
@@ -40,11 +43,12 @@ class MessageBubble extends StatelessWidget {
     }
   }
 
+
   @override
   Widget build(BuildContext context) {
-    // Special rendering for system messages
     if (isSystemMessage) {
-      return Center(
+       // ... (existing system message logic)
+       return Center(
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -69,7 +73,6 @@ class MessageBubble extends StatelessWidget {
       );
     }
 
-    // Regular message rendering
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: GestureDetector(
@@ -90,7 +93,27 @@ class MessageBubble extends StatelessWidget {
                   ),
                 ),
               ),
+            
+            // Audio Message
+            if (audioUrl != null && audioUrl!.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                 constraints: BoxConstraints(
+                    maxWidth: MediaQuery.of(context).size.width * 0.75),
+                decoration: BoxDecoration(
+                  color: isMe
+                      ? AppPrimaryColor
+                      : (Theme.of(context).brightness == Brightness.dark
+                          ? Colors.grey[800]
+                          : Colors.grey[200]),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: VoiceMessageBubble(audioUrl: audioUrl!, isMe: isMe),
+              ),
+
+            // Image Message
             if (imageUrl != null && imageUrl!.isNotEmpty)
+              // ... (existing image logic)
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                 constraints: BoxConstraints(
@@ -127,6 +150,9 @@ class MessageBubble extends StatelessWidget {
                   ],
                 ),
               ),
+
+
+            // Text Message
             if (message.isNotEmpty)
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -183,7 +209,9 @@ class MessageBubble extends StatelessWidget {
                   ],
                 ),
               ),
-            Padding(
+            
+            // Time and Status
+             Padding(
               padding: EdgeInsets.only(
                   left: isMe ? 0 : 20, right: isMe ? 20 : 0, bottom: 8),
               child: Row(
@@ -216,6 +244,129 @@ class MessageBubble extends StatelessWidget {
   }
 }
 
+class VoiceMessageBubble extends StatefulWidget {
+  final String audioUrl;
+  final bool isMe;
+
+  const VoiceMessageBubble(
+      {super.key, required this.audioUrl, required this.isMe});
+
+  @override
+  State<VoiceMessageBubble> createState() => _VoiceMessageBubbleState();
+}
+
+class _VoiceMessageBubbleState extends State<VoiceMessageBubble> {
+  late AudioPlayer _audioPlayer;
+  bool _isPlaying = false;
+  Duration _duration = Duration.zero;
+  Duration _position = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _audioPlayer = AudioPlayer();
+
+    // Listen to state changes
+    _audioPlayer.onPlayerStateChanged.listen((state) {
+      if (mounted) {
+        setState(() {
+          _isPlaying = state == PlayerState.playing;
+        });
+      }
+    });
+
+    // Listen to duration changes
+    _audioPlayer.onDurationChanged.listen((newDuration) {
+      if (mounted) {
+        setState(() {
+          _duration = newDuration;
+        });
+      }
+    });
+
+    // Listen to position changes
+    _audioPlayer.onPositionChanged.listen((newPosition) {
+      if (mounted) {
+        setState(() {
+          _position = newPosition;
+        });
+      }
+    });
+    
+    // Set source
+    _audioPlayer.setSource(UrlSource(widget.audioUrl));
+
+  }
+
+  @override
+  void dispose() {
+    _audioPlayer.dispose();
+    super.dispose();
+  }
+
+  String _formatDuration(Duration d) {
+    if (d.inHours > 0) {
+      return '${d.inHours}:${d.inMinutes.remainder(60).toString().padLeft(2, '0')}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+    }
+    return '${d.inMinutes}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = widget.isMe ? Colors.white : Theme.of(context).primaryColor;
+    
+    return Padding(
+      padding: const EdgeInsets.all(8.0),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: Icon(
+              _isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
+              color: color,
+              size: 30,
+            ),
+            onPressed: () async {
+              if (_isPlaying) {
+                await _audioPlayer.pause();
+              } else {
+                 await _audioPlayer.play(UrlSource(widget.audioUrl));
+              }
+            },
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                 Slider(
+                    min: 0,
+                    max: _duration.inSeconds.toDouble(),
+                    value: _position.inSeconds.toDouble().clamp(0, _duration.inSeconds.toDouble()),
+                    activeColor: color,
+                    inactiveColor: color.withOpacity(0.3),
+                    onChanged: (value) async {
+                      final position = Duration(seconds: value.toInt());
+                      await _audioPlayer.seek(position);
+                    },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12.0),
+                    child: Text(
+                       '${_formatDuration(_position)} / ${_formatDuration(_duration)}',
+                       style: TextStyle(color: color.withOpacity(0.7), fontSize: 10),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+        ],
+      ),
+    );
+  }
+}
+
+// ... (existing TypingIndicatorBubble)
 class TypingIndicatorBubble extends StatelessWidget {
   final String draft;
   final String sender;
@@ -263,3 +414,4 @@ class TypingIndicatorBubble extends StatelessWidget {
     );
   }
 }
+

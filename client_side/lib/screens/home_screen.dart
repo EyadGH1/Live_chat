@@ -160,28 +160,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  List<ChatModel> _getSortedChats(List<ChatModel> chats) {
-    final pinned = chats.where((c) => c.isPinned).toList();
-    final favorites =
-        chats.where((c) => c.isFavorite && !c.isPinned).toList();
-    final regular =
-        chats.where((c) => !c.isFavorite && !c.isPinned).toList();
 
-    void sortByDate(List<ChatModel> list) {
-      list.sort((a, b) {
-        DateTime dateA =
-            a.lastMessage?.createdAt ?? a.updatedAt ?? DateTime.now();
-        DateTime dateB =
-            b.lastMessage?.createdAt ?? b.updatedAt ?? DateTime.now();
-        return dateB.compareTo(dateA);
-      });
-    }
-
-    sortByDate(pinned);
-    sortByDate(favorites);
-    sortByDate(regular);
-    return [...pinned, ...favorites, ...regular];
-  }
 
   void _showSnackBar(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -195,19 +174,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Optimized: Only watch the specific chats list to reduce global rebuilds
     final allServiceChats = context.select<ChatService, List<ChatModel>>((s) => s.chats);
 
-    // Filter based on search query
     final query = _searchController.text.trim().toLowerCase();
     final filtered = query.isEmpty 
         ? allServiceChats 
         : allServiceChats.where((c) => c.name.toLowerCase().contains(query)).toList();
 
-    // Memoize the filtering and sorting to avoid redundant computation during theme swaps
-    final displayChats = _getSortedChats(
-      filtered.where((c) => !c.isArchived).toList()
-    );
+    // filtered is already sorted by ChatService
+    final displayChats = filtered.where((c) => !c.isArchived).toList();
     
     final archivedCount = filtered.where((c) => c.isArchived).length;
 
@@ -312,7 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: const Color(0x338A2BE2), // Pre-calculated AppPrimaryColor 20%
+            color: const Color(0x338A2BE2), 
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text('$count',

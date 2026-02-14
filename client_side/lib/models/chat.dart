@@ -214,9 +214,18 @@ class LastMessage {
   }
 
   factory LastMessage.fromJson(Map<String, dynamic> json) {
+    String textPreview = (json['text'] ?? '').toString();
+    if (textPreview.isEmpty) {
+      if ((json['imageUrl'] ?? '').toString().isNotEmpty) {
+        textPreview = 'Photo';
+      } else if ((json['audioUrl'] ?? '').toString().isNotEmpty) {
+        textPreview = 'Voice Message';
+      }
+    }
+
     return LastMessage(
       id: (json['_id'] ?? '').toString(),
-      text: (json['text'] ?? '').toString(),
+      text: textPreview,
       sender: json['sender'] is Map
           ? (json['sender']['displayName']?.toString() ??
               json['sender']['username']?.toString() ??
@@ -229,6 +238,7 @@ class LastMessage {
           : DateTime.now(),
     );
   }
+
 
   Map<String, dynamic> toJson() {
     return {

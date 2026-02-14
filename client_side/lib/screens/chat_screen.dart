@@ -12,6 +12,8 @@ import '../models/user.dart';
 import '../models/message.dart';
 import 'add_members_screen.dart';
 import 'group_info_screen.dart';
+import '../helpers/voice_recorder.dart';
+
 
 class ChatScreen extends StatefulWidget {
   final String chatId;
@@ -27,6 +29,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   ChatService? _chatService;
   Timer? _statusRefreshTimer;
+  bool _showRecorder = false;
+
 
   @override
   void initState() {
@@ -483,7 +487,9 @@ class _ChatScreenState extends State<ChatScreen> {
                       ? (msg.senderName ?? _getMemberName(chat, msg.senderId))
                       : null,
                   imageUrl: msg.imageUrl,
+                  audioUrl: msg.audioUrl,
                   time: msg.timestamp,
+
                   status: msg.status,
                   isSystemMessage: isSystemMessage,
                   isEdited: msg.isEdited,
@@ -498,6 +504,18 @@ class _ChatScreenState extends State<ChatScreen> {
             _buildDisabledBanner(context)
           else if (isBlocked)
             _buildBlockedBanner(context, partner, chatService)
+          else if (_showRecorder)
+            VoiceRecorder(
+              onStop: (path) async {
+                setState(() => _showRecorder = false);
+                final audioUrl = await chatService.uploadAudio(path);
+                if (audioUrl != null) {
+                  chatService.sendMessage(widget.chatId, "",
+                      audioUrl: audioUrl);
+                }
+              },
+              onCancel: () => setState(() => _showRecorder = false),
+            )
           else
             _ChatInputBar(
               controller: _messageController,
@@ -505,7 +523,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   chatService.sendTypingUpdate(widget.chatId, text),
               onSend: () => _sendMessageAction(chatService),
               onAdd: () => _pickAndSendImage(chatService),
+              onRecordStart: () => setState(() => _showRecorder = true),
             ),
+
         ],
       ),
     );
@@ -819,13 +839,17 @@ class _ChatInputBar extends StatelessWidget {
   final Function(String) onChanged;
   final VoidCallback onSend;
   final VoidCallback onAdd;
+  final VoidCallback onRecordStart;
+
 
   const _ChatInputBar({
     required this.controller,
     required this.onChanged,
     required this.onSend,
     required this.onAdd,
+    required this.onRecordStart,
   });
+
 
   @override
   Widget build(BuildContext context) {
@@ -860,18 +884,35 @@ class _ChatInputBar extends StatelessWidget {
                 ),
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.mic_none_rounded, color: AppPrimaryColor),
+                  onPressed: onRecordStart,
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          CircleAvatar(
-            backgroundColor: AppPrimaryColor,
-            radius: 22,
-            child: IconButton(
-              icon: const Icon(Icons.send, color: Colors.white, size: 20),
-              onPressed: onSend,
-            ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (context, value, child) {
+              final isTextEmpty = value.text.trim().isEmpty;
+              if (isTextEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(left: 8.0),
+                child: CircleAvatar(
+                  backgroundColor: AppPrimaryColor,
+                  radius: 22,
+                  child: IconButton(
+                    icon: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                    onPressed: onSend,
+                  ),
+                ),
+              );
+            },
           ),
+
+
+
+
         ],
       ),
     );

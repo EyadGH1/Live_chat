@@ -98,7 +98,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Determine what name to display
     final displayedName = _currentUser?.displayName != null &&
             _currentUser!.displayName!.trim().isNotEmpty
         ? _currentUser!.displayName!
@@ -122,7 +121,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          // Profile Picture Section
           Center(
             child: Stack(
               children: [
@@ -163,7 +161,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 20),
 
-          // Display current name prominently
           Center(
             child: Column(
               children: [
@@ -190,7 +187,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 30),
 
-          // Username Field
           TextField(
             enabled: false,
             decoration: InputDecoration(
@@ -248,7 +244,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 20),
 
-          // Display Name Field
           TextField(
             controller: _nameController,
             decoration: InputDecoration(
@@ -338,7 +333,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Divider(),
           const SizedBox(height: 10),
 
-          // Settings Section Header
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             child: Text(
@@ -379,7 +373,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Divider(),
           const SizedBox(height: 10),
 
-          // Account Section Header
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             child: Text(
@@ -393,7 +386,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
 
-          // Email Display
           ListTile(
             leading: const Icon(Icons.email_outlined),
             title: const Text('Email'),
@@ -406,7 +398,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
 
-          // Logout Button
           ListTile(
             leading: const Icon(Icons.logout),
             title: const Text('Log Out'),

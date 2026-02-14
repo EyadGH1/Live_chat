@@ -45,32 +45,32 @@ class ChatService extends ChangeNotifier {
   ChatService(this.contactProvider);
 
   Future<void> init() async {
+    final user = await _authService.getUser();
+    if (user == null) {
+      print("[ChatService] No user found, clearing state.");
+      logout();
+      return;
+    }
+
+    // Only re-init if the user changed or socket is dead
+    if (userId == user.id && socket != null && socket!.connected) {
+      print("[ChatService] Already initialized for ${user.username}");
+      return;
+    }
+
     if (socket != null) {
       socket!.disconnect();
       socket!.dispose();
       socket = null;
     }
 
-    userId = null;
-    userName = null;
-    userProfilePic = null;
-
-    chats = [];
-    messages = [];
-    typingUsers.clear();
-    userPresence.clear();
-
-    final user = await _authService.getUser();
-
-    if (user == null) {
-      print("ChatService: No user found in storage, skipping socket init.");
-      return;
-    }
     userId = user.id;
     userName = (user.displayName != null && user.displayName!.isNotEmpty)
         ? user.displayName
         : user.username;
     userProfilePic = user.profilePicture;
+
+    print("[ChatService] Initializing socket for $userName ($userId)");
 
     socket = IO.io(
         ApiConfig.baseUrl,
@@ -88,6 +88,7 @@ class ChatService extends ChangeNotifier {
     _setupContactHandlers();
   }
 
+
   void _setupSecurityAndLifeCycle() {
     socket!.onConnect((_) {
       print('[Communication] Secured gateway connection');
@@ -104,7 +105,6 @@ class ChatService extends ChangeNotifier {
         notifyListeners();
       }
     });
-
     socket!.on('user_block_update', (data) {
       final String targetId = data['targetUserId'] ?? "";
       final bool isBlocked = data['isBlocked'] == true;
@@ -119,7 +119,6 @@ class ChatService extends ChangeNotifier {
       } else if (isBlocked == false) {
         blockedUsers.remove(targetId);
         
-        // Restore presence immediately if provided by server
         if (data['presence'] != null) {
           final p = data['presence'];
           userPresence[targetId] = p['isOnline'] == true;
@@ -136,46 +135,88 @@ class ChatService extends ChangeNotifier {
     socket!.on('receive_message', (data) {
       final newMessage = MessageModel.fromJson(data);
       if (data['chatId'] == activeChatId) {
+        // Remove optimistic message(s) that might match this new one
+        messages.removeWhere((m) => 
+          m.id.startsWith('temp_') && 
+          m.senderId == newMessage.senderId &&
+          (m.text == newMessage.text || (m.imageUrl.isNotEmpty && m.imageUrl == newMessage.imageUrl) || (m.audioUrl.isNotEmpty && m.audioUrl == newMessage.audioUrl))
+        );
+
         messages.insert(0, newMessage);
         messages = List.from(messages);
         notifyListeners();
       }
     });
 
-    socket!.on('receive_message_global', (data) async {
-      final String incomingChatId = data['chatId'];
-      final int index = chats.indexWhere((c) => c.id == incomingChatId);
-
-      if (index != -1) {
-        chats[index].lastMessage = LastMessage(
-          id: data['_id'],
-          text: data['text'],
-          sender: data['sender'],
-          status: data['status'] ?? 'sent',
-          createdAt: DateTime.parse(data['createdAt']),
-        );
-        if (data['sender'].toString() != userId && incomingChatId != activeChatId) {
-          chats[index].unreadCount += 1;
+    socket!.on('messages_seen_update', (data) {
+      final chId = data['chatId'];
+      bool changed = false;
+      if (activeChatId == chId) {
+        for (var i = 0; i < messages.length; i++) {
+          if (messages[i].status != 'seen') {
+            messages[i] = messages[i].copyWith(status: 'seen');
+            changed = true;
+          }
         }
-        final chatToMove = chats.removeAt(index);
-        chats.insert(0, chatToMove);
-        notifyListeners();
-      } else {
-        final newChat = await fetchSingleChat(incomingChatId);
-        if (newChat != null) {
-          newChat.lastMessage = LastMessage(
-            id: data['_id'],
-            text: data['text'],
-            sender: data['sender'],
-            status: data['status'] ?? 'sent',
-            createdAt: DateTime.parse(data['createdAt']),
-          );
-          newChat.unreadCount = (incomingChatId == activeChatId) ? 0 : 1;
-          chats.insert(0, newChat);
-          notifyListeners();
+        if (changed) {
+          messages = List.from(messages);
         }
       }
+      
+      final chatIdx = chats.indexWhere((c) => c.id == chId);
+      if (chatIdx != -1) {
+        if (chats[chatIdx].lastMessage != null && chats[chatIdx].lastMessage!.status != 'seen') {
+            chats[chatIdx] = chats[chatIdx].copyWith(
+              lastMessage: chats[chatIdx].lastMessage!.copyWith(status: 'seen'),
+              unreadCount: 0,
+            );
+            changed = true;
+        }
+      }
+      if (changed) notifyListeners();
     });
+
+
+
+
+    socket!.on('receive_message_global', (data) async {
+      try {
+        final String incomingChatId = data['chatId'];
+        print("[ChatService] Global message received for chat: $incomingChatId");
+        final int index = chats.indexWhere((c) => c.id == incomingChatId);
+
+        if (index != -1) {
+          // Update existing chat
+          chats[index] = chats[index].copyWith(
+            lastMessage: LastMessage.fromJson(data),
+            unreadCount: (data['sender'].toString() != userId && incomingChatId != activeChatId) 
+                ? chats[index].unreadCount + 1 
+                : chats[index].unreadCount,
+            updatedAt: DateTime.now(),
+          );
+          
+          _sortChats();
+          notifyListeners();
+          print("[ChatService] Updated existing chat $incomingChatId, unread: ${chats[index].unreadCount}");
+        } else {
+          // New chat received
+          print("[ChatService] New chat detected $incomingChatId, fetching details...");
+          final newChat = await fetchSingleChat(incomingChatId);
+          if (newChat != null) {
+            newChat.lastMessage = LastMessage.fromJson(data);
+            newChat.unreadCount = (incomingChatId == activeChatId) ? 0 : 1;
+            
+            chats.add(newChat); // Add to list then sort
+            _sortChats();
+            notifyListeners();
+            print("[ChatService] Added new chat $incomingChatId to list.");
+          }
+        }
+      } catch (e) {
+        print("Error in receive_message_global: $e");
+      }
+    });
+
 
     socket!.on('current_draft', (data) {
       final String id = data['senderId'] ?? "";
@@ -262,18 +303,7 @@ class ChatService extends ChangeNotifier {
       notifyListeners();
     });
 
-    socket!.on('messages_seen_update', (data) {
-      final String cId = data['chatId'];
-      if (cId == activeChatId) {
-        for (var msg in messages) msg.status = 'seen';
-        messages = List.from(messages);
-      }
-      final idx = chats.indexWhere((c) => c.id == cId);
-      if (idx != -1 && chats[idx].lastMessage != null) {
-        chats[idx].lastMessage = chats[idx].lastMessage!.copyWith(status: 'seen');
-      }
-      notifyListeners();
-    });
+
 
     socket!.on('message_deleted', (data) {
       messages.removeWhere((m) => m.id == data['messageId']);
@@ -430,8 +460,10 @@ class ChatService extends ChangeNotifier {
         }
       }
     }
+    _sortChats();
     notifyListeners();
   }
+
 
   void joinRoom(String chatId) {
     activeChatId = chatId;
@@ -540,18 +572,25 @@ class ChatService extends ChangeNotifier {
       final response = await http.get(Uri.parse(url));
       if (response.statusCode == 200) {
         final List<dynamic> history = jsonDecode(response.body);
-        final List<MessageModel> newMessages =
+        final List<MessageModel> fetchedMessages =
             history.map((m) => MessageModel.fromJson(m)).toList();
 
         if (isLoadMore) {
-          messages.addAll(newMessages);
+          messages.addAll(fetchedMessages);
         } else {
-          messages = newMessages;
+          // Keep our local optimistic (sending) messages
+          final tempMessages = messages.where((m) => m.id.startsWith('temp_')).toList();
+          
+          // Remove from fetched messages any that we already have (to avoid duplicates)
+          fetchedMessages.removeWhere((fm) => messages.any((m) => m.id == fm.id));
+          
+          messages = [...tempMessages, ...fetchedMessages];
         }
 
-        hasMore = newMessages.length == _limit;
+        hasMore = fetchedMessages.length == _limit;
         if (!isLoadMore) markAsSeen(chatId);
       }
+
     } catch (e) {
       print("Pagination Error: $e");
     } finally {
@@ -602,15 +641,108 @@ class ChatService extends ChangeNotifier {
     }
   }
 
-  void sendMessage(String chatId, String text, {String? imageUrl}) {
-    if (socket == null || userId == null) return;
+  Future<String?> uploadAudio(String filePath) async {
+    try {
+      final url = Uri.parse('${ApiConfig.baseUrl}/messages/upload-audio');
+      final request = http.MultipartRequest('POST', url);
+       
+      if (kIsWeb) {
+          final response = await http.get(Uri.parse(filePath));
+          final bytes = response.bodyBytes;
+           
+          request.files.add(http.MultipartFile.fromBytes(
+            'audio',
+            bytes,
+            filename: 'audio.webm', // Web usually records to webm/opus
+            contentType: MediaType('audio', 'webm'),
+          ));
+      } else {
+        request.files.add(await http.MultipartFile.fromPath(
+          'audio',
+          filePath,
+          contentType: MediaType('audio', 'm4a'), // Mobile usually m4a/aac
+        ));
+      }
+
+      final response = await request.send();
+      final responseBody = await response.stream.bytesToString();
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(responseBody);
+        return data['audioUrl'];
+      }
+      print("SERVER ERROR ${response.statusCode}: $responseBody");
+      return null;
+    } catch (e) {
+      print("Audio Upload error: $e");
+      return null;
+    }
+  }
+
+  void sendMessage(String chatId, String text, {String? imageUrl, String? audioUrl}) {
+    if (socket == null || userId == null) {
+      print("[ChatService] Cannot send message: socket or userId is null");
+      return;
+    }
+    
+    print("[ChatService] Sending message to $chatId: '$text'");
+
+    // Optimistic Update for messages list (ChatScreen)
+    final tempId = 'temp_${DateTime.now().millisecondsSinceEpoch}';
+    final newMessage = MessageModel(
+      id: tempId,
+      senderId: userId!,
+      senderName: userName ?? 'Me',
+      text: text,
+      imageUrl: imageUrl ?? '',
+      audioUrl: audioUrl ?? '',
+      timestamp: DateTime.now().toLocal().toString().substring(11, 16),
+      rawTimestamp: DateTime.now().toIso8601String(),
+      status: 'sending',
+    );
+
+    if (activeChatId == chatId) {
+      messages.insert(0, newMessage);
+      messages = List.from(messages);
+      print("[ChatService] Optimistically added message to current chat.");
+    }
+
+    // Optimistic Update for chats list (Sidebar/Home)
+    final index = chats.indexWhere((c) => c.id == chatId);
+    if (index != -1) {
+      final chat = chats[index];
+      
+      String previewText = text;
+      if (text.isEmpty) {
+        if (imageUrl != null && imageUrl.isNotEmpty) previewText = 'Photo';
+        else if (audioUrl != null && audioUrl.isNotEmpty) previewText = 'Voice Message';
+      }
+
+      chats[index] = chat.copyWith(
+        lastMessage: LastMessage(
+          id: tempId,
+          text: previewText,
+          sender: userName ?? 'Me', 
+          status: 'sending',
+          createdAt: DateTime.now(),
+        ),
+        updatedAt: DateTime.now(),
+      );
+      _sortChats();
+      print("[ChatService] Optimistically updated chat preview.");
+    }
+    notifyListeners();
+
+
     socket!.emit('send_message', {
       'chatId': chatId,
       'senderId': userId,
       'text': text,
       'imageUrl': imageUrl,
+      'audioUrl': audioUrl,
     });
   }
+
 
   void deleteMessage(String messageId, String chatId) async {
     try {
@@ -676,12 +808,14 @@ class ChatService extends ChangeNotifier {
       if (a.isPinned != b.isPinned) {
         return a.isPinned ? -1 : 1;
       }
-
-      final dateA = a.lastMessage?.createdAt ?? a.updatedAt ?? DateTime(0);
-      final dateB = b.lastMessage?.createdAt ?? b.updatedAt ?? DateTime(0);
+      final dateA = a.lastMessage?.createdAt ?? a.updatedAt ?? DateTime(2000);
+      final dateB = b.lastMessage?.createdAt ?? b.updatedAt ?? DateTime(2000);
       return dateB.compareTo(dateA);
     });
+    // Create new list reference so context.select notifications work correctly
+    chats = List.from(chats);
   }
+
 
   Future<void> fetchPinnedMessages(String chatId) async {
     if (chatId.isEmpty) return;
@@ -764,74 +898,41 @@ class ChatService extends ChangeNotifier {
   }
 
   Future<String?> createGroup(String name, List<String> memberIds) async {
-    final String transactionId = "GRP-TX-${DateTime.now().millisecondsSinceEpoch}-${(DateTime.now().microsecond % 1000)}";
-    print("[ChatService] [$transactionId] Initiating Group Creation Protocol. Name: '$name', Members: ${memberIds.length}");
-
     try {
       final user = await _authService.getUser();
-      if (user == null) {
-        print("[ChatService] [$transactionId] FATAL: User session invalid.");
-        return null;
-      }
+      if (user == null) return null;
       
       final allMembers = [...memberIds, user.id];
-
-      // Redundant validation of member list uniqueness (Enterprise Integrity Check)
       final uniqueMembers = allMembers.toSet().toList();
-      if (uniqueMembers.length != allMembers.length) {
-        print("[ChatService] [$transactionId] WARNING: Duplicate members detected in payload. Sanitized.");
-      }
 
-      print("[ChatService] [$transactionId] Sending payload to API endpoint...");
       final response = await http.post(
         Uri.parse('${ApiConfig.baseUrl}/chats'),
         headers: {'Content-Type': 'application/json'},
-        body:
-            jsonEncode({'name': name, 'members': uniqueMembers, 'isGroup': true}),
+        body: jsonEncode({'name': name, 'members': uniqueMembers, 'isGroup': true}),
       );
-
-      print("[ChatService] [$transactionId] API Response Code: ${response.statusCode}");
 
       if (response.statusCode == 201) {
         final data = jsonDecode(response.body);
-
         ChatModel newChat = ChatModel.fromJson(data, currentUserId: user.id);
         
-        // ----------------------------------------------------------------
-        //  CRITICAL FIX: NAME CONSISTENCY ENFORCEMENT
-        // ----------------------------------------------------------------
-        // In case the backend response (or socket event) didn't propagate 
-        // the name correctly immediately, we force the local model to match 
-        // the requested name. This prevents the "Group" or "Unknown" fallback.
         if (name.trim().isNotEmpty && newChat.name != name.trim()) {
-           print("[ChatService] [$transactionId] NOTICE: Enforcing local name consistency. '${newChat.name}' -> '$name'");
            newChat = newChat.copyWith(name: name.trim());
         }
-        // ----------------------------------------------------------------
 
-        // Check if chat already exists (from socket event that might have fired first)
         final existingIndex = chats.indexWhere((c) => c.id == newChat.id);
-
         if (existingIndex == -1) {
-          // Add to beginning of list
-          chats.insert(0, newChat);
-          print("[ChatService] [$transactionId] New chat inserted at head of list.");
+          chats.add(newChat);
         } else {
-          // Update existing chat
           chats[existingIndex] = newChat;
-          print("[ChatService] [$transactionId] Existing chat entry updated.");
         }
+        _sortChats();
 
         notifyListeners();
-
-        print("[ChatService] [$transactionId] Transaction completed successfully.");
         return newChat.id;
       }
-      
-      print("[ChatService] [$transactionId] Transaction failed with server error.");
       return null;
     } catch (e) {
-      print("[ChatService] [$transactionId] EXCEPTION: $e");
+      print("Error creating group: $e");
       return null;
     }
   }
@@ -1021,4 +1122,6 @@ class ChatService extends ChangeNotifier {
       print("Error unblocking user: $e");
     }
   }
+
 }
+
